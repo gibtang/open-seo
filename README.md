@@ -304,3 +304,6 @@ Searching ten pages deep costs 8x more than one page. Tracking both devices cost
 - 100 backlinks page searches at current defaults before opening extra tabs: about `$4.30`
 - 100 fully explored backlinks domain searches: about `$10.94`
 - 100 fully explored backlinks page searches: about `$8.61`
+
+## Functionality
+Open source SEO tools for tracking backlinks and domains.
