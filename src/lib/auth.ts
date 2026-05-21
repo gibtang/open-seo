@@ -4,11 +4,12 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { db } from "@/db";
 import { z } from "zod";
-import { baseAuthConfig } from "@/lib/auth-config";
+import { createBaseAuthConfig } from "@/lib/auth-config";
 import { getOrCreateDefaultHostedOrganization } from "@/server/auth/default-hosted-organization";
 import {
   sendHostedPasswordResetEmail,
   sendHostedVerificationEmail,
+  upsertHostedSignupContact,
 } from "@/server/email/loops";
 
 const hostedBaseUrlSchema = z
@@ -25,6 +26,7 @@ const hostedBaseUrlSchema = z
 function createAuth() {
   const baseUrl = getHostedBaseUrl();
   const bypassEmail = Reflect.get(env, "BYPASS_EMAIL_VERIFICATION") === "true";
+  const baseAuthConfig = createBaseAuthConfig();
 
   const auth = betterAuth({
     baseURL: baseUrl,
@@ -54,12 +56,20 @@ function createAuth() {
             });
           },
         },
+    socialProviders: getSocialProviders(),
     trustedOrigins: getTrustedOrigins(baseUrl),
     database: drizzleAdapter(db, {
       provider: "sqlite",
     }),
     plugins: [...baseAuthConfig.plugins, tanstackStartCookies()],
     databaseHooks: {
+      user: {
+        create: {
+          after: async (user) => {
+            await syncHostedSignupContact(user);
+          },
+        },
+      },
       session: {
         create: {
           before: async (session) => {
@@ -87,6 +97,26 @@ function createAuth() {
 
 let authInstance: ReturnType<typeof createAuth> | null = null;
 
+async function syncHostedSignupContact(user: {
+  id: string;
+  email: string;
+  name?: string | null;
+}) {
+  try {
+    await upsertHostedSignupContact({
+      userId: user.id,
+      email: user.email,
+      name: user.name,
+    });
+  } catch (error) {
+    console.error("Failed to sync Loops profile after user creation:", {
+      userId: user.id,
+      email: user.email,
+      error,
+    });
+  }
+}
+
 function getTrustedOrigins(baseUrl: string) {
   const trustedOrigins = [baseUrl];
 
@@ -102,7 +132,7 @@ function getTrustedOrigins(baseUrl: string) {
   return trustedOrigins;
 }
 
-function getHostedBaseUrl() {
+export function getHostedBaseUrl() {
   const baseUrl = env.BETTER_AUTH_URL?.trim();
 
   if (!baseUrl) {
@@ -126,6 +156,33 @@ function getHostedSecret() {
   return secret;
 }
 
+function getSocialProviders() {
+  return {
+    google: getGoogleSocialProviderConfig(),
+  };
+}
+
+function getGoogleSocialProviderConfig() {
+  const googleClientId = env.GOOGLE_CLIENT_ID?.trim();
+  const googleClientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
+
+  if (!googleClientId) {
+    throw new Error("GOOGLE_CLIENT_ID is required in hosted mode");
+  }
+
+  if (!googleClientSecret) {
+    throw new Error("GOOGLE_CLIENT_SECRET is required in hosted mode");
+  }
+
+  return {
+    clientId: googleClientId,
+    clientSecret: googleClientSecret,
+    mapProfileToUser: (profile: { name?: string }) => ({
+      name: profile.name,
+    }),
+  };
+}
+
 function hasHostedAuthEmailConfig() {
   const loopsVars = [
     "LOOPS_API_KEY",
@@ -143,6 +200,7 @@ export function hasHostedAuthConfig() {
   try {
     getHostedBaseUrl();
     getHostedSecret();
+    getGoogleSocialProviderConfig();
     return (
       Reflect.get(env, "BYPASS_EMAIL_VERIFICATION") === "true" ||
       hasHostedAuthEmailConfig()

@@ -20,17 +20,29 @@ export const delegatedUsers = sqliteTable("delegated_users", {
 });
 
 // Projects for keyword research
-export const projects = sqliteTable("projects", {
-  id: text("id").primaryKey(),
-  organizationId: text("organization_id")
-    .notNull()
-    .references(() => organization.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  domain: text("domain"),
-  createdAt: text("created_at")
-    .notNull()
-    .default(sql`(current_timestamp)`),
-});
+export const projects = sqliteTable(
+  "projects",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    domain: text("domain"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (table) => [
+    // Only the auto-created Default/null-domain project is a singleton. This
+    // guards the get-or-create race that can happen when several requests enter
+    // a new organization at once, without forbidding users from manually
+    // creating multiple projects with the same name or domain later.
+    uniqueIndex("projects_one_default_per_organization_idx")
+      .on(table.organizationId)
+      .where(sql`${table.name} = 'Default' AND ${table.domain} IS NULL`),
+  ],
+);
 
 // User-saved keywords within a project. This is the canonical saved list.
 export const savedKeywords = sqliteTable(
@@ -58,6 +70,57 @@ export const savedKeywords = sqliteTable(
       table.projectId,
       table.createdAt,
     ),
+  ],
+);
+
+export const savedKeywordTags = sqliteTable(
+  "saved_keyword_tags",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    normalizedName: text("normalized_name").notNull(),
+    // Palette key (e.g. "blue", "rose"). Null = derive a stable color from the
+    // tag id at render time. See src/shared/tag-colors.ts.
+    color: text("color"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (table) => [
+    uniqueIndex("saved_keyword_tags_project_normalized_name_idx").on(
+      table.projectId,
+      table.normalizedName,
+    ),
+    index("saved_keyword_tags_project_name_idx").on(
+      table.projectId,
+      table.name,
+    ),
+  ],
+);
+
+export const savedKeywordTagAssignments = sqliteTable(
+  "saved_keyword_tag_assignments",
+  {
+    savedKeywordId: text("saved_keyword_id")
+      .notNull()
+      .references(() => savedKeywords.id, { onDelete: "cascade" }),
+    tagId: text("tag_id")
+      .notNull()
+      .references(() => savedKeywordTags.id, { onDelete: "cascade" }),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(current_timestamp)`),
+  },
+  (table) => [
+    uniqueIndex("saved_keyword_tag_assignments_unique_idx").on(
+      table.savedKeywordId,
+      table.tagId,
+    ),
+    index("saved_keyword_tag_assignments_keyword_idx").on(table.savedKeywordId),
+    index("saved_keyword_tag_assignments_tag_idx").on(table.tagId),
   ],
 );
 
