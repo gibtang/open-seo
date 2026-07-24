@@ -4,9 +4,12 @@ import { mcpResponse } from "@/server/mcp/formatters";
 import { buildProjectMeta } from "@/server/mcp/context";
 import { optionalMetaOutputSchema } from "@/server/mcp/output-schemas";
 import { withMcpProjectAuth } from "@/server/mcp/project-auth";
+import { resolveLabsMarket } from "@/shared/keyword-locations";
 import {
-  DEFAULT_LANGUAGE_CODE,
-  DEFAULT_LOCATION_CODE,
+  assertLabsLocationCode,
+  assertLanguageForLocation,
+} from "@/server/lib/market";
+import {
   languageCodeSchema,
   locationCodeSchema,
   projectIdSchema,
@@ -15,7 +18,11 @@ import {
 const inputSchema = {
   projectId: projectIdSchema,
   domain: z.string().min(1).describe("Domain to analyze (e.g. 'example.com')."),
-  includeSubdomains: z.boolean().optional().default(false),
+  includeSubdomains: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Include subdomains in the domain's metrics. Defaults to false."),
   locationCode: locationCodeSchema.optional(),
   languageCode: languageCodeSchema.optional(),
 } as const;
@@ -46,13 +53,19 @@ export const getDomainOverviewTool = {
     },
   },
   handler: withMcpProjectAuth(async (args: Args, context) => {
+    const { locationCode, languageCode } = resolveLabsMarket(
+      args,
+      context.project,
+    );
+    assertLabsLocationCode(locationCode);
+    assertLanguageForLocation(locationCode, languageCode);
     const result = await DomainService.getOverview(
       {
         projectId: args.projectId,
         domain: args.domain,
         includeSubdomains: args.includeSubdomains,
-        locationCode: args.locationCode ?? DEFAULT_LOCATION_CODE,
-        languageCode: args.languageCode ?? DEFAULT_LANGUAGE_CODE,
+        locationCode,
+        languageCode,
       },
       context.billing,
     );

@@ -44,30 +44,33 @@ function parseTabInput(value: unknown): SearchTabInput | null {
   if (value.type === "domain") {
     if (typeof value.domain !== "string" || value.domain === "") return null;
     if (typeof value.subdomains !== "boolean") return null;
+    // locationCode is optional in DomainSearchTabInput: tabs opened at the
+    // default location persist no loc param, so accept a missing key.
     if (
-      value.sort !== "rank" &&
-      value.sort !== "traffic" &&
-      value.sort !== "volume" &&
-      value.sort !== "score" &&
-      value.sort !== "cpc"
+      value.locationCode !== undefined &&
+      typeof value.locationCode !== "number"
     ) {
       return null;
     }
-    if (value.order !== "asc" && value.order !== "desc") return null;
-    if (typeof value.locationCode !== "number") return null;
     return {
       type: "domain",
       domain: value.domain,
       subdomains: value.subdomains,
-      sort: value.sort,
-      order: value.order,
-      locationCode: value.locationCode,
+      locationCode:
+        typeof value.locationCode === "number" ? value.locationCode : undefined,
     };
   }
 
   if (value.type === "keyword") {
     if (typeof value.keyword !== "string" || value.keyword === "") return null;
-    if (typeof value.locationCode !== "number") return null;
+    // locationCode is optional in KeywordSearchTabInput: tabs opened at the
+    // default location persist no loc param, so accept a missing key.
+    if (
+      value.locationCode !== undefined &&
+      typeof value.locationCode !== "number"
+    ) {
+      return null;
+    }
     if (
       value.resultLimit !== 150 &&
       value.resultLimit !== 300 &&
@@ -86,9 +89,12 @@ function parseTabInput(value: unknown): SearchTabInput | null {
     return {
       type: "keyword",
       keyword: value.keyword,
-      locationCode: value.locationCode,
+      locationCode:
+        typeof value.locationCode === "number" ? value.locationCode : undefined,
       resultLimit: value.resultLimit,
       mode: value.mode,
+      // Tabs persisted before the clickstream toggle existed default to off.
+      clickstream: value.clickstream === true,
     };
   }
 
@@ -103,7 +109,8 @@ function tabInputKey(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function parseStoredState(value: unknown): TabsState {
+// Exported for unit tests.
+export function parseStoredState(value: unknown): TabsState {
   if (!isRecord(value)) return EMPTY_STATE;
   if (!Array.isArray(value.tabs)) return EMPTY_STATE;
   const tabs = value.tabs
@@ -149,7 +156,7 @@ function loadState(key: string): TabsState {
   }
 }
 
-export function getSearchTabsSnapshot(key: string): TabsState {
+function getSearchTabsSnapshot(key: string): TabsState {
   let state = stateCache.get(key);
   if (!state) {
     state = loadState(key);
@@ -265,6 +272,10 @@ export function useSearchTabs(key: string) {
         let activeTabId = current.activeTabId;
         if (current.activeTabId === tabId) {
           closedActive = true;
+          // Post-removal array: tabs[index] is the tab that slid into the
+          // closed tab's slot (its right-hand neighbor). Select it first —
+          // browser-tab convention and the documented e2e contract — and fall
+          // back to the left neighbor only when the last tab was closed.
           const neighbor = tabs[index] ?? tabs[index - 1] ?? null;
           activeTabId = neighbor?.id ?? null;
           nextActiveTab = neighbor;

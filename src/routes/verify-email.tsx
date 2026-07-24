@@ -8,7 +8,10 @@ import {
 } from "@/client/features/auth/AuthPage";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { authClient, useSession } from "@/lib/auth-client";
-import { isHostedClientAuthMode } from "@/lib/auth-mode";
+import {
+  isEmailVerificationBypassed,
+  isHostedClientAuthMode,
+} from "@/lib/auth-mode";
 import { getSignInSearch, normalizeAuthRedirect } from "@/lib/auth-redirect";
 import { z } from "zod";
 
@@ -44,16 +47,14 @@ function getVerificationErrorMessage(error: string | undefined) {
 function getVerifyEmailPageCopy({
   isHostedMode,
   errorMessage,
-  isWaiting,
   isPending,
-  isVerified,
+  isRedirecting,
   email,
 }: {
   isHostedMode: boolean;
   errorMessage: string | null;
-  isWaiting: boolean;
   isPending: boolean;
-  isVerified: boolean;
+  isRedirecting: boolean;
   email: string | undefined;
 }) {
   if (!isHostedMode) {
@@ -70,10 +71,10 @@ function getVerifyEmailPageCopy({
     };
   }
 
-  if (isWaiting && email) {
+  if (isRedirecting) {
     return {
-      title: "Verify your email",
-      helperText: `Click the link we sent to ${email} to verify your email.`,
+      title: "Email confirmed",
+      helperText: "You're all set. Taking you to your account now.",
     };
   }
 
@@ -84,16 +85,15 @@ function getVerifyEmailPageCopy({
     };
   }
 
-  if (isVerified) {
-    return {
-      title: "Email confirmed",
-      helperText: "You're all set. Taking you to your account now.",
-    };
-  }
-
+  // Default: the user just signed up (or reloaded this page) and still needs to
+  // click the verification link. There is never a sign-in CTA here — an
+  // unverified hosted user would be bounced straight back by the verification
+  // gate.
   return {
-    title: "Email confirmed",
-    helperText: "Your email is confirmed. You can sign in now.",
+    title: "Verify your email",
+    helperText: email
+      ? `Click the link we sent to ${email} to verify your email.`
+      : "Check your inbox for the link to verify your email.",
   };
 }
 
@@ -102,31 +102,39 @@ function VerifyEmailPage() {
   const redirectTo = normalizeAuthRedirect(search.redirect);
   const isHostedMode = isHostedClientAuthMode();
   const { data: session, isPending } = useSession();
+  const bypassEmailVerification = isEmailVerificationBypassed();
   const errorMessage = getVerificationErrorMessage(search.error);
   const verificationIssueType = search.error
     ? verificationIssueSchema.parse(search.error)
     : null;
-  const email = search.email;
-  const isWaiting = !errorMessage && !session?.user?.emailVerified && !!email;
-  const [isResending, setIsResending] = useState(false);
+  const email = search.email ?? session?.user?.email;
   const isVerified = !!session?.user?.emailVerified;
+  const [isResending, setIsResending] = useState(false);
+  // Verified (or bypass) users are sent on to the app by the effect below; until
+  // that lands we show the redirecting state instead of the resend prompt.
+  const isRedirecting =
+    isVerified || (bypassEmailVerification && Boolean(session?.user?.id));
   const pageCopy = getVerifyEmailPageCopy({
     isHostedMode,
     errorMessage,
-    isWaiting,
     isPending,
-    isVerified,
+    isRedirecting,
     email,
   });
 
   useEffect(() => {
-    if (!isVerified) {
+    if (
+      isPending ||
+      (!isVerified && !(bypassEmailVerification && session?.user?.id))
+    ) {
       return;
     }
 
-    captureClientEvent("auth:verification_success", {
-      redirect_to: redirectTo,
-    });
+    if (isVerified) {
+      captureClientEvent("auth:verification_success", {
+        redirect_to: redirectTo,
+      });
+    }
 
     // Full page reload instead of client-side navigation: the auth→app
     // transition needs a clean server-side load so that all server function
@@ -134,7 +142,13 @@ function VerifyEmailPage() {
     // hit the server before updated handlers are ready, causing
     // "action is not a function" errors).
     window.location.replace(redirectTo);
-  }, [isVerified, redirectTo]);
+  }, [
+    bypassEmailVerification,
+    isPending,
+    isVerified,
+    redirectTo,
+    session?.user?.id,
+  ]);
 
   useEffect(() => {
     if (!verificationIssueType) {
@@ -202,34 +216,20 @@ function VerifyEmailPage() {
               Back to sign in
             </Link>
           </div>
-        ) : isWaiting ? (
-          <div className="space-y-4">
-            <button
-              type="button"
-              className="btn btn-soft w-full"
-              onClick={() => void handleResend()}
-              disabled={isResending}
-            >
-              {isResending ? "Sending email..." : "Resend email"}
-            </button>
-          </div>
-        ) : isPending ? (
+        ) : isPending || isRedirecting ? (
           <div className="flex justify-center py-4">
             <span className="loading loading-spinner loading-md" />
           </div>
-        ) : isVerified ? (
-          <div className="flex justify-center py-4">
-            <span className="loading loading-spinner loading-md" />
-          </div>
-        ) : (
-          <Link
-            to="/sign-in"
-            search={getSignInSearch(redirectTo)}
+        ) : email ? (
+          <button
+            type="button"
             className="btn btn-soft w-full"
+            onClick={() => void handleResend()}
+            disabled={isResending}
           >
-            Sign in to continue
-          </Link>
-        )}
+            {isResending ? "Sending email..." : "Resend email"}
+          </button>
+        ) : null}
       </AuthPageCard>
     </AuthPageShell>
   );

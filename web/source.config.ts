@@ -2,18 +2,31 @@ import {
   defineConfig,
   defineCollections,
   frontmatterSchema,
+  metaSchema,
 } from "fumadocs-mdx/config/zod-3";
 import { z } from "zod";
 
 const pageSchema = frontmatterSchema as any;
 
-export const guide = defineCollections({
+export const blog = defineCollections({
   type: "doc",
-  dir: "content/guides",
+  dir: "content/blogs",
   schema: pageSchema.extend({
     author: z.string(),
     date: z.string(),
   }),
+});
+
+export const docs = defineCollections({
+  type: "doc",
+  dir: "content/docs",
+  schema: pageSchema,
+});
+
+export const docsMeta = defineCollections({
+  type: "meta",
+  dir: "content/docs",
+  schema: metaSchema,
 });
 
 export const legal = defineCollections({

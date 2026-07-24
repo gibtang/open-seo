@@ -19,31 +19,69 @@ import {
   addKeywordsSchema,
   removeKeywordsSchema,
   refreshMetricsSchema,
+  getKeywordHistorySchema,
+  getConfigTrendSchema,
+  getPositionMatrixSchema,
 } from "@/types/schemas/rank-tracking";
+
+export interface RankKeywordHistoryPoint {
+  device: "desktop" | "mobile";
+  checkedAt: string;
+  position: number | null;
+}
+
+interface RankConfigTrendPoint {
+  runId: string;
+  checkedAt: string;
+  top3: number;
+  top4to10: number;
+  top11to20: number;
+  notRanking: number;
+}
+
+export interface RankPositionMatrixCell {
+  runId: string;
+  checkedAt: string;
+  trackingKeywordId: string;
+  position: number | null;
+}
+
+async function requireConfig(configId: string, projectId: string) {
+  const config = await RankTrackingRepository.getConfigById({
+    configId,
+    projectId,
+  });
+  if (!config) {
+    throw new AppError("INTERNAL_ERROR", "Rank tracking config not found");
+  }
+  return config;
+}
 
 export const getRankTrackingConfigs = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => getConfigsSchema.parse(data))
+  .validator(getConfigsSchema)
   .handler(async ({ context }) => {
     return RankTrackingRepository.getConfigsForProject(context.projectId);
   });
 
 export const getRankTrackingConfigSummaries = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => getConfigsSchema.parse(data))
+  .validator(getConfigsSchema)
   .handler(async ({ context }) => {
     return RankTrackingRepository.getConfigSummaries(context.projectId);
   });
 
 export const createRankTrackingConfig = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => createConfigSchema.parse(data))
+  .validator(createConfigSchema)
   .handler(async ({ data, context }) => {
     const result = await RankTrackingService.createConfig({
       projectId: context.projectId,
+      projectMarket: context.project,
       domain: data.domain,
       locationCode: data.locationCode,
       languageCode: data.languageCode,
+      locationName: data.locationName,
       devices: data.devices,
       serpDepth: data.serpDepth,
       scheduleInterval: data.scheduleInterval,
@@ -68,12 +106,13 @@ export const createRankTrackingConfig = createServerFn({ method: "POST" })
 
 export const updateRankTrackingConfig = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => updateConfigSchema.parse(data))
+  .validator(updateConfigSchema)
   .handler(async ({ data, context }) => {
     await RankTrackingService.updateConfig(data.configId, context.projectId, {
       domain: data.domain,
       locationCode: data.locationCode,
       languageCode: data.languageCode,
+      locationName: data.locationName,
       devices: data.devices,
       serpDepth: data.serpDepth,
       scheduleInterval: data.scheduleInterval,
@@ -84,7 +123,7 @@ export const updateRankTrackingConfig = createServerFn({ method: "POST" })
 
 export const triggerRankCheck = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => triggerCheckSchema.parse(data))
+  .validator(triggerCheckSchema)
   .handler(async ({ data, context }) => {
     const isHosted = await isHostedServerAuthMode();
     if (isHosted && !(await customerHasPaidPlan(context.organizationId))) {
@@ -121,7 +160,7 @@ export const triggerRankCheck = createServerFn({ method: "POST" })
 
 export const getLatestRankResults = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => getLatestResultsSchema.parse(data))
+  .validator(getLatestResultsSchema)
   .handler(async ({ data, context }) => {
     return getLatestResults(
       data.configId,
@@ -132,21 +171,21 @@ export const getLatestRankResults = createServerFn({ method: "POST" })
 
 export const getLatestRankRun = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => getLatestRunSchema.parse(data))
+  .validator(getLatestRunSchema)
   .handler(async ({ data, context }) => {
     return RankTrackingService.getLatestRun(data.configId, context.projectId);
   });
 
 export const estimateRankCheckCost = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => estimateCostSchema.parse(data))
+  .validator(estimateCostSchema)
   .handler(async ({ data, context }) => {
     return RankTrackingService.estimateCost(data.configId, context.projectId);
   });
 
 export const addTrackingKeywords = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => addKeywordsSchema.parse(data))
+  .validator(addKeywordsSchema)
   .handler(async ({ data, context }) => {
     const result = await RankTrackingService.addKeywords(
       data.configId,
@@ -216,7 +255,7 @@ export const addTrackingKeywords = createServerFn({ method: "POST" })
 
 export const removeTrackingKeywords = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => removeKeywordsSchema.parse(data))
+  .validator(removeKeywordsSchema)
   .handler(async ({ data, context }) => {
     await RankTrackingService.removeKeywords(
       data.configId,
@@ -228,7 +267,7 @@ export const removeTrackingKeywords = createServerFn({ method: "POST" })
 
 export const refreshTrackingKeywordMetrics = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
-  .inputValidator((data: unknown) => refreshMetricsSchema.parse(data))
+  .validator(refreshMetricsSchema)
   .handler(async ({ data, context }) => {
     const result = await RankTrackingService.refreshKeywordMetrics(
       data.configId,
@@ -250,4 +289,56 @@ export const refreshTrackingKeywordMetrics = createServerFn({ method: "POST" })
     );
 
     return result;
+  });
+
+export const getRankKeywordHistory = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(getKeywordHistorySchema)
+  .handler(async ({ data, context }): Promise<RankKeywordHistoryPoint[]> => {
+    await requireConfig(data.configId, context.projectId);
+    return RankTrackingRepository.getKeywordHistory(
+      data.configId,
+      data.trackingKeywordId,
+      data.sinceDays,
+    );
+  });
+
+export const getRankConfigTrend = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(getConfigTrendSchema)
+  .handler(async ({ data, context }): Promise<RankConfigTrendPoint[]> => {
+    await requireConfig(data.configId, context.projectId);
+    const rows = await RankTrackingRepository.getConfigTrend(
+      data.configId,
+      data.device,
+      data.sinceDays,
+    );
+    // SQLite sum()/count() can return strings; coerce and derive "not ranking"
+    // (position > 20 or null) as the remainder so the buckets cover every kw.
+    return rows.map((row) => {
+      const top3 = Number(row.top3) || 0;
+      const top4to10 = Number(row.top4to10) || 0;
+      const top11to20 = Number(row.top11to20) || 0;
+      const total = Number(row.total) || 0;
+      return {
+        runId: row.runId,
+        checkedAt: row.checkedAt,
+        top3,
+        top4to10,
+        top11to20,
+        notRanking: Math.max(0, total - top3 - top4to10 - top11to20),
+      };
+    });
+  });
+
+export const getRankPositionMatrix = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(getPositionMatrixSchema)
+  .handler(async ({ data, context }): Promise<RankPositionMatrixCell[]> => {
+    await requireConfig(data.configId, context.projectId);
+    return RankTrackingRepository.getPositionMatrix(
+      data.configId,
+      data.device,
+      data.runLimit,
+    );
   });

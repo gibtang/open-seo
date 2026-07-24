@@ -13,12 +13,18 @@ import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-condi
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as MarketingRouteImport } from './routes/_marketing'
 import { Route as GuidesIndexRouteImport } from './routes/guides/index'
+import { Route as DocsIndexRouteImport } from './routes/docs/index'
+import { Route as BlogsIndexRouteImport } from './routes/blogs/index'
 import { Route as MarketingIndexRouteImport } from './routes/_marketing/index'
 import { Route as JsScriptDotjsRouteImport } from './routes/js/script[.]js'
 import { Route as GuidesSplatRouteImport } from './routes/guides/$'
+import { Route as DocsSplatRouteImport } from './routes/docs/$'
+import { Route as BlogsSplatRouteImport } from './routes/blogs/$'
 import { Route as ApiSubscribeRouteImport } from './routes/api/subscribe'
 import { Route as ApiEventRouteImport } from './routes/api/event'
 import { Route as MarketingPricingRouteImport } from './routes/_marketing/pricing'
+import { Route as MarketingOpenSourceSeoRouteImport } from './routes/_marketing/open-source-seo'
+import { Route as MarketingGoogleSearchConsoleMcpRouteImport } from './routes/_marketing/google-search-console-mcp'
 import { Route as MarketingFeaturesIndexRouteImport } from './routes/_marketing/features/index'
 import { Route as MarketingFeaturesSiteAuditRouteImport } from './routes/_marketing/features/site-audit'
 import { Route as MarketingFeaturesSavedKeywordsRouteImport } from './routes/_marketing/features/saved-keywords'
@@ -29,6 +35,11 @@ import { Route as MarketingFeaturesDomainOverviewRouteImport } from './routes/_m
 import { Route as MarketingFeaturesBacklinkCheckerRouteImport } from './routes/_marketing/features/backlink-checker'
 import { Route as MarketingFeaturesAiSearchPromptsRouteImport } from './routes/_marketing/features/ai-search-prompts'
 import { Route as MarketingFeaturesAiBrandVisibilityRouteImport } from './routes/_marketing/features/ai-brand-visibility'
+import { Route as MarketingLibraryKeywordResearchIndexRouteImport } from './routes/_marketing/library/keyword-research/index'
+import { Route as MarketingLibraryKeywordResearchSeedFromConversationRouteImport } from './routes/_marketing/library/keyword-research/seed-from-conversation'
+import { Route as MarketingLibraryKeywordResearchSearchIntentMappingRouteImport } from './routes/_marketing/library/keyword-research/search-intent-mapping'
+import { Route as MarketingLibraryKeywordResearchLongTailQuestionMiningRouteImport } from './routes/_marketing/library/keyword-research/long-tail-question-mining'
+import { Route as MarketingLibraryKeywordResearchClusterTopicalHubsRouteImport } from './routes/_marketing/library/keyword-research/cluster-topical-hubs'
 
 const TermsAndConditionsRoute = TermsAndConditionsRouteImport.update({
   id: '/terms-and-conditions',
@@ -49,6 +60,16 @@ const GuidesIndexRoute = GuidesIndexRouteImport.update({
   path: '/guides/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DocsIndexRoute = DocsIndexRouteImport.update({
+  id: '/docs/',
+  path: '/docs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogsIndexRoute = BlogsIndexRouteImport.update({
+  id: '/blogs/',
+  path: '/blogs/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MarketingIndexRoute = MarketingIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -62,6 +83,16 @@ const JsScriptDotjsRoute = JsScriptDotjsRouteImport.update({
 const GuidesSplatRoute = GuidesSplatRouteImport.update({
   id: '/guides/$',
   path: '/guides/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsSplatRoute = DocsSplatRouteImport.update({
+  id: '/docs/$',
+  path: '/docs/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogsSplatRoute = BlogsSplatRouteImport.update({
+  id: '/blogs/$',
+  path: '/blogs/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSubscribeRoute = ApiSubscribeRouteImport.update({
@@ -79,6 +110,17 @@ const MarketingPricingRoute = MarketingPricingRouteImport.update({
   path: '/pricing',
   getParentRoute: () => MarketingRoute,
 } as any)
+const MarketingOpenSourceSeoRoute = MarketingOpenSourceSeoRouteImport.update({
+  id: '/open-source-seo',
+  path: '/open-source-seo',
+  getParentRoute: () => MarketingRoute,
+} as any)
+const MarketingGoogleSearchConsoleMcpRoute =
+  MarketingGoogleSearchConsoleMcpRouteImport.update({
+    id: '/google-search-console-mcp',
+    path: '/google-search-console-mcp',
+    getParentRoute: () => MarketingRoute,
+  } as any)
 const MarketingFeaturesIndexRoute = MarketingFeaturesIndexRouteImport.update({
   id: '/features/',
   path: '/features/',
@@ -137,16 +179,52 @@ const MarketingFeaturesAiBrandVisibilityRoute =
     path: '/features/ai-brand-visibility',
     getParentRoute: () => MarketingRoute,
   } as any)
+const MarketingLibraryKeywordResearchIndexRoute =
+  MarketingLibraryKeywordResearchIndexRouteImport.update({
+    id: '/library/keyword-research/',
+    path: '/library/keyword-research/',
+    getParentRoute: () => MarketingRoute,
+  } as any)
+const MarketingLibraryKeywordResearchSeedFromConversationRoute =
+  MarketingLibraryKeywordResearchSeedFromConversationRouteImport.update({
+    id: '/library/keyword-research/seed-from-conversation',
+    path: '/library/keyword-research/seed-from-conversation',
+    getParentRoute: () => MarketingRoute,
+  } as any)
+const MarketingLibraryKeywordResearchSearchIntentMappingRoute =
+  MarketingLibraryKeywordResearchSearchIntentMappingRouteImport.update({
+    id: '/library/keyword-research/search-intent-mapping',
+    path: '/library/keyword-research/search-intent-mapping',
+    getParentRoute: () => MarketingRoute,
+  } as any)
+const MarketingLibraryKeywordResearchLongTailQuestionMiningRoute =
+  MarketingLibraryKeywordResearchLongTailQuestionMiningRouteImport.update({
+    id: '/library/keyword-research/long-tail-question-mining',
+    path: '/library/keyword-research/long-tail-question-mining',
+    getParentRoute: () => MarketingRoute,
+  } as any)
+const MarketingLibraryKeywordResearchClusterTopicalHubsRoute =
+  MarketingLibraryKeywordResearchClusterTopicalHubsRouteImport.update({
+    id: '/library/keyword-research/cluster-topical-hubs',
+    path: '/library/keyword-research/cluster-topical-hubs',
+    getParentRoute: () => MarketingRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof MarketingIndexRoute
   '/privacy': typeof PrivacyRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/google-search-console-mcp': typeof MarketingGoogleSearchConsoleMcpRoute
+  '/open-source-seo': typeof MarketingOpenSourceSeoRoute
   '/pricing': typeof MarketingPricingRoute
   '/api/event': typeof ApiEventRoute
   '/api/subscribe': typeof ApiSubscribeRoute
+  '/blogs/$': typeof BlogsSplatRoute
+  '/docs/$': typeof DocsSplatRoute
   '/guides/$': typeof GuidesSplatRoute
   '/js/script.js': typeof JsScriptDotjsRoute
+  '/blogs/': typeof BlogsIndexRoute
+  '/docs/': typeof DocsIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/features/ai-brand-visibility': typeof MarketingFeaturesAiBrandVisibilityRoute
   '/features/ai-search-prompts': typeof MarketingFeaturesAiSearchPromptsRoute
@@ -158,16 +236,27 @@ export interface FileRoutesByFullPath {
   '/features/saved-keywords': typeof MarketingFeaturesSavedKeywordsRoute
   '/features/site-audit': typeof MarketingFeaturesSiteAuditRoute
   '/features/': typeof MarketingFeaturesIndexRoute
+  '/library/keyword-research/cluster-topical-hubs': typeof MarketingLibraryKeywordResearchClusterTopicalHubsRoute
+  '/library/keyword-research/long-tail-question-mining': typeof MarketingLibraryKeywordResearchLongTailQuestionMiningRoute
+  '/library/keyword-research/search-intent-mapping': typeof MarketingLibraryKeywordResearchSearchIntentMappingRoute
+  '/library/keyword-research/seed-from-conversation': typeof MarketingLibraryKeywordResearchSeedFromConversationRoute
+  '/library/keyword-research/': typeof MarketingLibraryKeywordResearchIndexRoute
 }
 export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/google-search-console-mcp': typeof MarketingGoogleSearchConsoleMcpRoute
+  '/open-source-seo': typeof MarketingOpenSourceSeoRoute
   '/pricing': typeof MarketingPricingRoute
   '/api/event': typeof ApiEventRoute
   '/api/subscribe': typeof ApiSubscribeRoute
+  '/blogs/$': typeof BlogsSplatRoute
+  '/docs/$': typeof DocsSplatRoute
   '/guides/$': typeof GuidesSplatRoute
   '/js/script.js': typeof JsScriptDotjsRoute
   '/': typeof MarketingIndexRoute
+  '/blogs': typeof BlogsIndexRoute
+  '/docs': typeof DocsIndexRoute
   '/guides': typeof GuidesIndexRoute
   '/features/ai-brand-visibility': typeof MarketingFeaturesAiBrandVisibilityRoute
   '/features/ai-search-prompts': typeof MarketingFeaturesAiSearchPromptsRoute
@@ -179,18 +268,29 @@ export interface FileRoutesByTo {
   '/features/saved-keywords': typeof MarketingFeaturesSavedKeywordsRoute
   '/features/site-audit': typeof MarketingFeaturesSiteAuditRoute
   '/features': typeof MarketingFeaturesIndexRoute
+  '/library/keyword-research/cluster-topical-hubs': typeof MarketingLibraryKeywordResearchClusterTopicalHubsRoute
+  '/library/keyword-research/long-tail-question-mining': typeof MarketingLibraryKeywordResearchLongTailQuestionMiningRoute
+  '/library/keyword-research/search-intent-mapping': typeof MarketingLibraryKeywordResearchSearchIntentMappingRoute
+  '/library/keyword-research/seed-from-conversation': typeof MarketingLibraryKeywordResearchSeedFromConversationRoute
+  '/library/keyword-research': typeof MarketingLibraryKeywordResearchIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_marketing': typeof MarketingRouteWithChildren
   '/privacy': typeof PrivacyRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/_marketing/google-search-console-mcp': typeof MarketingGoogleSearchConsoleMcpRoute
+  '/_marketing/open-source-seo': typeof MarketingOpenSourceSeoRoute
   '/_marketing/pricing': typeof MarketingPricingRoute
   '/api/event': typeof ApiEventRoute
   '/api/subscribe': typeof ApiSubscribeRoute
+  '/blogs/$': typeof BlogsSplatRoute
+  '/docs/$': typeof DocsSplatRoute
   '/guides/$': typeof GuidesSplatRoute
   '/js/script.js': typeof JsScriptDotjsRoute
   '/_marketing/': typeof MarketingIndexRoute
+  '/blogs/': typeof BlogsIndexRoute
+  '/docs/': typeof DocsIndexRoute
   '/guides/': typeof GuidesIndexRoute
   '/_marketing/features/ai-brand-visibility': typeof MarketingFeaturesAiBrandVisibilityRoute
   '/_marketing/features/ai-search-prompts': typeof MarketingFeaturesAiSearchPromptsRoute
@@ -202,6 +302,11 @@ export interface FileRoutesById {
   '/_marketing/features/saved-keywords': typeof MarketingFeaturesSavedKeywordsRoute
   '/_marketing/features/site-audit': typeof MarketingFeaturesSiteAuditRoute
   '/_marketing/features/': typeof MarketingFeaturesIndexRoute
+  '/_marketing/library/keyword-research/cluster-topical-hubs': typeof MarketingLibraryKeywordResearchClusterTopicalHubsRoute
+  '/_marketing/library/keyword-research/long-tail-question-mining': typeof MarketingLibraryKeywordResearchLongTailQuestionMiningRoute
+  '/_marketing/library/keyword-research/search-intent-mapping': typeof MarketingLibraryKeywordResearchSearchIntentMappingRoute
+  '/_marketing/library/keyword-research/seed-from-conversation': typeof MarketingLibraryKeywordResearchSeedFromConversationRoute
+  '/_marketing/library/keyword-research/': typeof MarketingLibraryKeywordResearchIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -209,11 +314,17 @@ export interface FileRouteTypes {
     | '/'
     | '/privacy'
     | '/terms-and-conditions'
+    | '/google-search-console-mcp'
+    | '/open-source-seo'
     | '/pricing'
     | '/api/event'
     | '/api/subscribe'
+    | '/blogs/$'
+    | '/docs/$'
     | '/guides/$'
     | '/js/script.js'
+    | '/blogs/'
+    | '/docs/'
     | '/guides/'
     | '/features/ai-brand-visibility'
     | '/features/ai-search-prompts'
@@ -225,16 +336,27 @@ export interface FileRouteTypes {
     | '/features/saved-keywords'
     | '/features/site-audit'
     | '/features/'
+    | '/library/keyword-research/cluster-topical-hubs'
+    | '/library/keyword-research/long-tail-question-mining'
+    | '/library/keyword-research/search-intent-mapping'
+    | '/library/keyword-research/seed-from-conversation'
+    | '/library/keyword-research/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/privacy'
     | '/terms-and-conditions'
+    | '/google-search-console-mcp'
+    | '/open-source-seo'
     | '/pricing'
     | '/api/event'
     | '/api/subscribe'
+    | '/blogs/$'
+    | '/docs/$'
     | '/guides/$'
     | '/js/script.js'
     | '/'
+    | '/blogs'
+    | '/docs'
     | '/guides'
     | '/features/ai-brand-visibility'
     | '/features/ai-search-prompts'
@@ -246,17 +368,28 @@ export interface FileRouteTypes {
     | '/features/saved-keywords'
     | '/features/site-audit'
     | '/features'
+    | '/library/keyword-research/cluster-topical-hubs'
+    | '/library/keyword-research/long-tail-question-mining'
+    | '/library/keyword-research/search-intent-mapping'
+    | '/library/keyword-research/seed-from-conversation'
+    | '/library/keyword-research'
   id:
     | '__root__'
     | '/_marketing'
     | '/privacy'
     | '/terms-and-conditions'
+    | '/_marketing/google-search-console-mcp'
+    | '/_marketing/open-source-seo'
     | '/_marketing/pricing'
     | '/api/event'
     | '/api/subscribe'
+    | '/blogs/$'
+    | '/docs/$'
     | '/guides/$'
     | '/js/script.js'
     | '/_marketing/'
+    | '/blogs/'
+    | '/docs/'
     | '/guides/'
     | '/_marketing/features/ai-brand-visibility'
     | '/_marketing/features/ai-search-prompts'
@@ -268,6 +401,11 @@ export interface FileRouteTypes {
     | '/_marketing/features/saved-keywords'
     | '/_marketing/features/site-audit'
     | '/_marketing/features/'
+    | '/_marketing/library/keyword-research/cluster-topical-hubs'
+    | '/_marketing/library/keyword-research/long-tail-question-mining'
+    | '/_marketing/library/keyword-research/search-intent-mapping'
+    | '/_marketing/library/keyword-research/seed-from-conversation'
+    | '/_marketing/library/keyword-research/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -276,8 +414,12 @@ export interface RootRouteChildren {
   TermsAndConditionsRoute: typeof TermsAndConditionsRoute
   ApiEventRoute: typeof ApiEventRoute
   ApiSubscribeRoute: typeof ApiSubscribeRoute
+  BlogsSplatRoute: typeof BlogsSplatRoute
+  DocsSplatRoute: typeof DocsSplatRoute
   GuidesSplatRoute: typeof GuidesSplatRoute
   JsScriptDotjsRoute: typeof JsScriptDotjsRoute
+  BlogsIndexRoute: typeof BlogsIndexRoute
+  DocsIndexRoute: typeof DocsIndexRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
 }
 
@@ -311,6 +453,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuidesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/': {
+      id: '/docs/'
+      path: '/docs'
+      fullPath: '/docs/'
+      preLoaderRoute: typeof DocsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blogs/': {
+      id: '/blogs/'
+      path: '/blogs'
+      fullPath: '/blogs/'
+      preLoaderRoute: typeof BlogsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_marketing/': {
       id: '/_marketing/'
       path: '/'
@@ -332,6 +488,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuidesSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/docs/$': {
+      id: '/docs/$'
+      path: '/docs/$'
+      fullPath: '/docs/$'
+      preLoaderRoute: typeof DocsSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blogs/$': {
+      id: '/blogs/$'
+      path: '/blogs/$'
+      fullPath: '/blogs/$'
+      preLoaderRoute: typeof BlogsSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/subscribe': {
       id: '/api/subscribe'
       path: '/api/subscribe'
@@ -351,6 +521,20 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing'
       preLoaderRoute: typeof MarketingPricingRouteImport
+      parentRoute: typeof MarketingRoute
+    }
+    '/_marketing/open-source-seo': {
+      id: '/_marketing/open-source-seo'
+      path: '/open-source-seo'
+      fullPath: '/open-source-seo'
+      preLoaderRoute: typeof MarketingOpenSourceSeoRouteImport
+      parentRoute: typeof MarketingRoute
+    }
+    '/_marketing/google-search-console-mcp': {
+      id: '/_marketing/google-search-console-mcp'
+      path: '/google-search-console-mcp'
+      fullPath: '/google-search-console-mcp'
+      preLoaderRoute: typeof MarketingGoogleSearchConsoleMcpRouteImport
       parentRoute: typeof MarketingRoute
     }
     '/_marketing/features/': {
@@ -423,10 +607,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MarketingFeaturesAiBrandVisibilityRouteImport
       parentRoute: typeof MarketingRoute
     }
+    '/_marketing/library/keyword-research/': {
+      id: '/_marketing/library/keyword-research/'
+      path: '/library/keyword-research'
+      fullPath: '/library/keyword-research/'
+      preLoaderRoute: typeof MarketingLibraryKeywordResearchIndexRouteImport
+      parentRoute: typeof MarketingRoute
+    }
+    '/_marketing/library/keyword-research/seed-from-conversation': {
+      id: '/_marketing/library/keyword-research/seed-from-conversation'
+      path: '/library/keyword-research/seed-from-conversation'
+      fullPath: '/library/keyword-research/seed-from-conversation'
+      preLoaderRoute: typeof MarketingLibraryKeywordResearchSeedFromConversationRouteImport
+      parentRoute: typeof MarketingRoute
+    }
+    '/_marketing/library/keyword-research/search-intent-mapping': {
+      id: '/_marketing/library/keyword-research/search-intent-mapping'
+      path: '/library/keyword-research/search-intent-mapping'
+      fullPath: '/library/keyword-research/search-intent-mapping'
+      preLoaderRoute: typeof MarketingLibraryKeywordResearchSearchIntentMappingRouteImport
+      parentRoute: typeof MarketingRoute
+    }
+    '/_marketing/library/keyword-research/long-tail-question-mining': {
+      id: '/_marketing/library/keyword-research/long-tail-question-mining'
+      path: '/library/keyword-research/long-tail-question-mining'
+      fullPath: '/library/keyword-research/long-tail-question-mining'
+      preLoaderRoute: typeof MarketingLibraryKeywordResearchLongTailQuestionMiningRouteImport
+      parentRoute: typeof MarketingRoute
+    }
+    '/_marketing/library/keyword-research/cluster-topical-hubs': {
+      id: '/_marketing/library/keyword-research/cluster-topical-hubs'
+      path: '/library/keyword-research/cluster-topical-hubs'
+      fullPath: '/library/keyword-research/cluster-topical-hubs'
+      preLoaderRoute: typeof MarketingLibraryKeywordResearchClusterTopicalHubsRouteImport
+      parentRoute: typeof MarketingRoute
+    }
   }
 }
 
 interface MarketingRouteChildren {
+  MarketingGoogleSearchConsoleMcpRoute: typeof MarketingGoogleSearchConsoleMcpRoute
+  MarketingOpenSourceSeoRoute: typeof MarketingOpenSourceSeoRoute
   MarketingPricingRoute: typeof MarketingPricingRoute
   MarketingIndexRoute: typeof MarketingIndexRoute
   MarketingFeaturesAiBrandVisibilityRoute: typeof MarketingFeaturesAiBrandVisibilityRoute
@@ -439,9 +660,16 @@ interface MarketingRouteChildren {
   MarketingFeaturesSavedKeywordsRoute: typeof MarketingFeaturesSavedKeywordsRoute
   MarketingFeaturesSiteAuditRoute: typeof MarketingFeaturesSiteAuditRoute
   MarketingFeaturesIndexRoute: typeof MarketingFeaturesIndexRoute
+  MarketingLibraryKeywordResearchClusterTopicalHubsRoute: typeof MarketingLibraryKeywordResearchClusterTopicalHubsRoute
+  MarketingLibraryKeywordResearchLongTailQuestionMiningRoute: typeof MarketingLibraryKeywordResearchLongTailQuestionMiningRoute
+  MarketingLibraryKeywordResearchSearchIntentMappingRoute: typeof MarketingLibraryKeywordResearchSearchIntentMappingRoute
+  MarketingLibraryKeywordResearchSeedFromConversationRoute: typeof MarketingLibraryKeywordResearchSeedFromConversationRoute
+  MarketingLibraryKeywordResearchIndexRoute: typeof MarketingLibraryKeywordResearchIndexRoute
 }
 
 const MarketingRouteChildren: MarketingRouteChildren = {
+  MarketingGoogleSearchConsoleMcpRoute: MarketingGoogleSearchConsoleMcpRoute,
+  MarketingOpenSourceSeoRoute: MarketingOpenSourceSeoRoute,
   MarketingPricingRoute: MarketingPricingRoute,
   MarketingIndexRoute: MarketingIndexRoute,
   MarketingFeaturesAiBrandVisibilityRoute:
@@ -455,6 +683,16 @@ const MarketingRouteChildren: MarketingRouteChildren = {
   MarketingFeaturesSavedKeywordsRoute: MarketingFeaturesSavedKeywordsRoute,
   MarketingFeaturesSiteAuditRoute: MarketingFeaturesSiteAuditRoute,
   MarketingFeaturesIndexRoute: MarketingFeaturesIndexRoute,
+  MarketingLibraryKeywordResearchClusterTopicalHubsRoute:
+    MarketingLibraryKeywordResearchClusterTopicalHubsRoute,
+  MarketingLibraryKeywordResearchLongTailQuestionMiningRoute:
+    MarketingLibraryKeywordResearchLongTailQuestionMiningRoute,
+  MarketingLibraryKeywordResearchSearchIntentMappingRoute:
+    MarketingLibraryKeywordResearchSearchIntentMappingRoute,
+  MarketingLibraryKeywordResearchSeedFromConversationRoute:
+    MarketingLibraryKeywordResearchSeedFromConversationRoute,
+  MarketingLibraryKeywordResearchIndexRoute:
+    MarketingLibraryKeywordResearchIndexRoute,
 }
 
 const MarketingRouteWithChildren = MarketingRoute._addFileChildren(
@@ -467,8 +705,12 @@ const rootRouteChildren: RootRouteChildren = {
   TermsAndConditionsRoute: TermsAndConditionsRoute,
   ApiEventRoute: ApiEventRoute,
   ApiSubscribeRoute: ApiSubscribeRoute,
+  BlogsSplatRoute: BlogsSplatRoute,
+  DocsSplatRoute: DocsSplatRoute,
   GuidesSplatRoute: GuidesSplatRoute,
   JsScriptDotjsRoute: JsScriptDotjsRoute,
+  BlogsIndexRoute: BlogsIndexRoute,
+  DocsIndexRoute: DocsIndexRoute,
   GuidesIndexRoute: GuidesIndexRoute,
 }
 export const routeTree = rootRouteImport

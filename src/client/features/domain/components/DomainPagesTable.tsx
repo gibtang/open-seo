@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
 import {
   AppDataTable,
@@ -6,9 +6,10 @@ import {
 } from "@/client/components/table/AppDataTable";
 import { ExternalUrlCell } from "@/client/components/table/url";
 import { SortableHeader } from "@/client/features/domain/components/SortableHeader";
+import { useDomainRenderDebug } from "@/client/features/domain/domainDebug";
 import {
-  formatFloat,
   formatNumber,
+  formatRounded,
   toPageSortMode,
 } from "@/client/features/domain/utils";
 import type {
@@ -27,13 +28,14 @@ type Props = {
 
 const pageColumnHelper = createColumnHelper<PageRow>();
 
-export function DomainPagesTable({
+function DomainPagesTableComponent({
   domain,
   rows,
   sortMode,
   currentSortOrder,
   onSortClick,
 }: Props) {
+  const renderStarted = performance.now();
   const columns = useMemo<ColumnDef<PageRow>[]>(
     () => [
       pageColumnHelper.display({
@@ -60,7 +62,7 @@ export function DomainPagesTable({
             onClick={() => onSortClick("traffic")}
           />
         ),
-        cell: ({ getValue }) => formatFloat(getValue()),
+        cell: ({ getValue }) => formatRounded(getValue()),
       }),
       pageColumnHelper.accessor("keywords", {
         header: () => (
@@ -76,15 +78,25 @@ export function DomainPagesTable({
     ],
     [currentSortOrder, domain, onSortClick, sortMode],
   );
+  // Memoized on purpose: a fresh slice every render defeats TanStack Table's
+  // data-keyed memo, so _autoResetPageIndex fires each render and its setState
+  // schedules another one — an unbounded render loop that freezes the tab.
+  const tableData = useMemo(() => rows.slice(0, 100), [rows]);
   const table = useAppTable({
-    data: rows.slice(0, 100),
+    data: tableData,
     columns,
+  });
+  useDomainRenderDebug("DomainPagesTable", {
+    rows: rows.length,
+    durationMs: Math.round(performance.now() - renderStarted),
+    sortMode,
+    currentSortOrder,
   });
 
   return (
     <AppDataTable
       table={table}
-      className="table table-zebra table-sm"
+      className="table table-sm"
       empty={
         <div className="py-6 text-center text-base-content/60">
           No pages match this search.
@@ -93,3 +105,5 @@ export function DomainPagesTable({
     />
   );
 }
+
+export const DomainPagesTable = memo(DomainPagesTableComponent);

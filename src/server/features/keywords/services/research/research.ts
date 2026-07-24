@@ -1,5 +1,6 @@
 import { AppError } from "@/server/lib/errors";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
+import type { CreditFeature } from "@/shared/billing-credit-features";
 import {
   CACHE_TTL,
   buildCacheKey,
@@ -8,10 +9,14 @@ import {
 } from "@/server/lib/r2-cache";
 import { KeywordResearchRepository } from "@/server/features/keywords/repositories/KeywordResearchRepository";
 import type { KeywordResearchRow } from "@/types/keywords";
-import type { ResearchKeywordsInput } from "@/types/schemas/keywords";
+import type { ResolvedResearchKeywordsInput } from "@/types/schemas/keywords";
 import { z } from "zod";
+import { getKeywordDataProvider } from "@/shared/keyword-locations";
 import { type EnrichedKeyword, normalizeKeyword } from "./helpers";
-import { fetchResearchRowsBySource } from "./research-data";
+import {
+  fetchGoogleAdsResearchRows,
+  fetchResearchRowsBySource,
+} from "./research-data";
 import {
   AUTO_KEYWORD_SOURCES,
   MIN_NON_SEED_FOR_AUTO,
@@ -19,10 +24,11 @@ import {
   hasSufficientCoverage,
   type KeywordMode,
   type KeywordSource,
+  type ResearchSource,
 } from "./selection";
 
 type SourceAttempt = {
-  source: KeywordSource;
+  source: ResearchSource;
   rowCount: number;
   nonSeedCount: number;
 };
@@ -35,7 +41,7 @@ type ResearchDiagnostics = {
 
 type ResearchResult = {
   rows: KeywordResearchRow[];
-  source: KeywordSource;
+  source: ResearchSource;
   usedFallback: boolean;
   diagnostics: ResearchDiagnostics;
 };
@@ -65,14 +71,14 @@ const cachedKeywordRowSchema = z.object({
 });
 
 const sourceAttemptSchema = z.object({
-  source: z.enum(["related", "suggestions", "ideas"]),
+  source: z.enum(["related", "suggestions", "ideas", "google_ads"]),
   rowCount: z.number(),
   nonSeedCount: z.number(),
 });
 
 const cachedResultSchema = z.object({
   rows: z.array(cachedKeywordRowSchema),
-  source: z.enum(["related", "suggestions", "ideas"]),
+  source: z.enum(["related", "suggestions", "ideas", "google_ads"]),
   usedFallback: z.boolean(),
   diagnostics: z.object({
     requestedMode: z.enum(["auto", "related", "suggestions", "ideas"]),
@@ -81,17 +87,16 @@ const cachedResultSchema = z.object({
   }),
 });
 
-const CACHE_VERSION = 2;
-
-function getMode(input: ResearchKeywordsInput): KeywordMode {
-  return input.mode ?? "auto";
-}
+// v3: research volumes are no longer clickstream-refined, and Google-Ads-only
+// locations route to keywords_for_keywords.
+const CACHE_VERSION = 3;
 
 async function fetchRowsFromSource(
   source: KeywordSource,
-  input: ResearchKeywordsInput,
+  input: ResolvedResearchKeywordsInput,
   seedKeyword: string,
   billingCustomer: BillingCustomerContext,
+  creditFeature?: CreditFeature,
 ): Promise<EnrichedKeyword[]> {
   return fetchResearchRowsBySource(
     {
@@ -100,15 +105,18 @@ async function fetchRowsFromSource(
       locationCode: input.locationCode,
       languageCode: input.languageCode,
       resultLimit: input.resultLimit,
+      includeClickstreamData: input.clickstream,
+      creditFeature,
     },
     billingCustomer,
   );
 }
 
 async function fetchAutoRows(
-  input: ResearchKeywordsInput,
+  input: ResolvedResearchKeywordsInput,
   seedKeyword: string,
   billingCustomer: BillingCustomerContext,
+  creditFeature?: CreditFeature,
 ): Promise<ResearchResult> {
   const attempts: SourceAttempt[] = [];
   let lastSource: KeywordSource = "related";
@@ -121,6 +129,7 @@ async function fetchAutoRows(
       input,
       seedKeyword,
       billingCustomer,
+      creditFeature,
     );
     for (const row of rows) {
       if (accumulatedRows.length >= input.resultLimit) break;
@@ -165,17 +174,54 @@ async function fetchAutoRows(
   };
 }
 
-async function fetchManualRows(
-  mode: Exclude<KeywordMode, "auto">,
-  input: ResearchKeywordsInput,
+async function fetchGoogleAdsRows(
+  input: ResolvedResearchKeywordsInput,
   seedKeyword: string,
   billingCustomer: BillingCustomerContext,
+  creditFeature?: CreditFeature,
+): Promise<ResearchResult> {
+  const rows = await fetchGoogleAdsResearchRows(
+    {
+      seedKeyword,
+      locationCode: input.locationCode,
+      languageCode: input.languageCode,
+      resultLimit: input.resultLimit,
+      creditFeature,
+    },
+    billingCustomer,
+  );
+
+  return {
+    rows,
+    source: "google_ads",
+    usedFallback: false,
+    diagnostics: {
+      requestedMode: "auto",
+      threshold: MIN_NON_SEED_FOR_AUTO,
+      sourceAttempts: [
+        {
+          source: "google_ads",
+          rowCount: rows.length,
+          nonSeedCount: countNonSeedKeywords(rows, seedKeyword),
+        },
+      ],
+    },
+  };
+}
+
+async function fetchManualRows(
+  mode: Exclude<KeywordMode, "auto">,
+  input: ResolvedResearchKeywordsInput,
+  seedKeyword: string,
+  billingCustomer: BillingCustomerContext,
+  creditFeature?: CreditFeature,
 ): Promise<ResearchResult> {
   const rows = await fetchRowsFromSource(
     mode,
     input,
     seedKeyword,
     billingCustomer,
+    creditFeature,
   );
   const attempt: SourceAttempt = {
     source: mode,
@@ -195,14 +241,8 @@ async function fetchManualRows(
   };
 }
 
-function isUsableCachedResult(cached: CachedResult): boolean {
-  if (cached.rows.length === 0) return false;
-
-  return true;
-}
-
 async function buildResearchCacheKey(
-  input: ResearchKeywordsInput,
+  input: ResolvedResearchKeywordsInput,
   normalizedKeywords: string[],
   mode: KeywordMode,
   billingCustomer: BillingCustomerContext,
@@ -217,10 +257,14 @@ async function buildResearchCacheKey(
     resultLimit: input.resultLimit,
     mode,
     depth: 3,
+    clickstream: input.clickstream,
   });
 }
 
-function persistRows(input: ResearchKeywordsInput, rows: EnrichedKeyword[]) {
+function persistRows(
+  input: ResolvedResearchKeywordsInput,
+  rows: EnrichedKeyword[],
+) {
   void Promise.all(
     rows.map((row) =>
       KeywordResearchRepository.upsertKeywordMetric({
@@ -242,8 +286,9 @@ function persistRows(input: ResearchKeywordsInput, rows: EnrichedKeyword[]) {
 }
 
 export async function research(
-  input: ResearchKeywordsInput,
+  input: ResolvedResearchKeywordsInput,
   billingCustomer: BillingCustomerContext,
+  creditFeature?: CreditFeature,
 ): Promise<ResearchResult> {
   const uniqueKeywords = [
     ...new Set(input.keywords.map(normalizeKeyword)),
@@ -254,9 +299,17 @@ export async function research(
   }
 
   const seedKeyword = uniqueKeywords[0];
-  const mode = getMode(input);
+  const provider = getKeywordDataProvider(input.locationCode);
+  // Labs source modes and clickstream refinement don't exist for
+  // Google-Ads-served countries; collapse both so equivalent requests share
+  // one cache entry.
+  const effectiveInput: ResolvedResearchKeywordsInput =
+    provider === "google_ads"
+      ? { ...input, mode: "auto", clickstream: false }
+      : input;
+  const mode = effectiveInput.mode ?? "auto";
   const cacheKey = await buildResearchCacheKey(
-    input,
+    effectiveInput,
     uniqueKeywords,
     mode,
     billingCustomer,
@@ -268,17 +321,35 @@ export async function research(
     ? cachedResult.data
     : null;
 
-  if (cached && isUsableCachedResult(cached)) {
+  if (cached && cached.rows.length > 0) {
     return cached;
   }
 
   const result =
-    mode === "auto"
-      ? await fetchAutoRows(input, seedKeyword, billingCustomer)
-      : await fetchManualRows(mode, input, seedKeyword, billingCustomer);
+    provider === "google_ads"
+      ? await fetchGoogleAdsRows(
+          effectiveInput,
+          seedKeyword,
+          billingCustomer,
+          creditFeature,
+        )
+      : mode === "auto"
+        ? await fetchAutoRows(
+            effectiveInput,
+            seedKeyword,
+            billingCustomer,
+            creditFeature,
+          )
+        : await fetchManualRows(
+            mode,
+            effectiveInput,
+            seedKeyword,
+            billingCustomer,
+            creditFeature,
+          );
 
   await setCached(cacheKey, result, CACHE_TTL.researchResult);
-  persistRows(input, result.rows);
+  persistRows(effectiveInput, result.rows);
 
   return result;
 }

@@ -1,11 +1,20 @@
+import { waitUntil } from "cloudflare:workers";
 import { buildCacheKey, getCached, setCached } from "@/server/lib/r2-cache";
 import { z } from "zod";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
-import { createDataforseoClient } from "@/server/lib/dataforseoClient";
+import type { CreditFeature } from "@/shared/billing-credit-features";
+import { createDataforseoClient } from "@/server/lib/dataforseo";
 import { normalizeDomainInput } from "@/server/lib/domainUtils";
 import { mapKeywordItem } from "@/server/features/domain/services/domainKeywordMapper";
 import { getKeywordsPage } from "@/server/features/domain/services/domainKeywordsPage";
 import { getPagesPage } from "@/server/features/domain/services/domainPagesPage";
+
+// Lets a caller attribute spend to its own feature (e.g. onboarding). Applied
+// to the DataForSEO call, not the cache key, so cached results are shared
+// across callers.
+type MeteringOverrides = {
+  creditFeature?: CreditFeature;
+};
 
 /** Domain overview data is refreshed every 12 hours. */
 const DOMAIN_OVERVIEW_TTL_SECONDS = 12 * 60 * 60;
@@ -31,6 +40,7 @@ async function getOverview(
     languageCode: string;
   },
   billingCustomer: BillingCustomerContext,
+  metering: MeteringOverrides = {},
 ): Promise<DomainOverviewResult> {
   const domain = normalizeDomainInput(input.domain, input.includeSubdomains);
 
@@ -56,6 +66,7 @@ async function getOverview(
     target: domain,
     locationCode: input.locationCode,
     languageCode: input.languageCode,
+    ...metering,
   });
 
   const metrics = metricsResponse[0];
@@ -80,10 +91,14 @@ async function getOverview(
   };
 
   if (result.hasData) {
-    void setCached(cacheKey, result, DOMAIN_OVERVIEW_TTL_SECONDS).catch(
-      (error) => {
-        console.error("domain.overview.cache-write failed:", error);
-      },
+    // waitUntil, not void: workerd cancels unregistered pending I/O once the
+    // response is sent, so a fire-and-forget put never persists the cache.
+    waitUntil(
+      setCached(cacheKey, result, DOMAIN_OVERVIEW_TTL_SECONDS).catch(
+        (error) => {
+          console.error("domain.overview.cache-write failed:", error);
+        },
+      ),
     );
   }
 
@@ -99,6 +114,7 @@ async function getSuggestedKeywords(
     projectId: string;
   },
   billingCustomer: BillingCustomerContext,
+  metering: MeteringOverrides = {},
 ): Promise<
   Array<{
     keyword: string;
@@ -109,7 +125,7 @@ async function getSuggestedKeywords(
     keywordDifficulty: number | null;
   }>
 > {
-  const domain = input.domain.toLowerCase().trim();
+  const domain = normalizeDomainInput(input.domain, true);
 
   const cacheKey = await buildCacheKey("domain:keyword-suggestions", {
     organizationId: billingCustomer.organizationId,
@@ -143,7 +159,8 @@ async function getSuggestedKeywords(
     locationCode: input.locationCode,
     languageCode: input.languageCode,
     limit: 100,
-    orderBy: ["keyword_data.keyword_info.search_volume,desc"],
+    orderBy: ["ranked_serp_element.serp_item.etv,desc"],
+    ...metering,
   });
 
   const keywords = rankedKeywordsResponse.items
@@ -162,10 +179,15 @@ async function getSuggestedKeywords(
     }));
 
   if (keywords.length > 0) {
-    void setCached(cacheKey, keywords, DOMAIN_OVERVIEW_TTL_SECONDS).catch(
-      (error) => {
-        console.error("domain.keyword-suggestions.cache-write failed:", error);
-      },
+    waitUntil(
+      setCached(cacheKey, keywords, DOMAIN_OVERVIEW_TTL_SECONDS).catch(
+        (error) => {
+          console.error(
+            "domain.keyword-suggestions.cache-write failed:",
+            error,
+          );
+        },
+      ),
     );
   }
 

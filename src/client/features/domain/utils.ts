@@ -4,6 +4,7 @@ import type {
   PageRow,
   SortOrder,
 } from "@/client/features/domain/types";
+import { isValidDomainHost } from "@/types/schemas/domain";
 
 export function toSortMode(value: string | null): DomainSortMode | undefined {
   if (
@@ -37,7 +38,7 @@ export function resolveSortOrder(
 export function toSortSearchParam(
   sortMode: DomainSortMode,
 ): DomainSortMode | undefined {
-  return sortMode === "rank" ? undefined : sortMode;
+  return sortMode === "traffic" ? undefined : sortMode;
 }
 
 export function toSortOrderSearchParam(
@@ -67,6 +68,7 @@ export function normalizeDomainTarget(input: string): string | null {
     const hostname = parsed.hostname.toLowerCase();
     if (!hostname || !hostname.includes(".")) return null;
     if (!/^[a-z\d.-]+$/.test(hostname)) return null;
+    if (!isValidDomainHost(hostname)) return null;
 
     const path = parsed.pathname === "/" ? "" : parsed.pathname;
     return `${hostname}${path}`;
@@ -80,10 +82,9 @@ export function formatNumber(value: number | null | undefined) {
   return new Intl.NumberFormat().format(value);
 }
 
-export function formatFloat(value: number | null | undefined) {
+export function formatRounded(value: number | null | undefined) {
   if (value == null) return "-";
-  if (value > 100) return new Intl.NumberFormat().format(Math.round(value));
-  return value.toFixed(2);
+  return new Intl.NumberFormat().format(Math.round(value));
 }
 
 export function formatMetric(
@@ -91,7 +92,7 @@ export function formatMetric(
   hasData: boolean | undefined,
 ) {
   if (!hasData) return "Not enough data";
-  return formatNumber(value);
+  return formatRounded(value);
 }
 
 type ExportTable = { headers: string[]; rows: (string | number | null)[][] };

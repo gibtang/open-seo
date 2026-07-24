@@ -1,6 +1,5 @@
-import { asc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { member, user as authUser } from "@/db/better-auth-schema";
+import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
+import { slugify, toHex } from "./org-slug";
 
 type HostedUser = {
   id: string;
@@ -18,23 +17,6 @@ type HostedOrganizationCreator = (
   input: HostedOrganizationCreateInput,
 ) => Promise<{ id: string }>;
 
-function slugify(value: string) {
-  const slug = value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-
-  return slug || "workspace";
-}
-
-function toHex(value: string) {
-  return Array.from(new TextEncoder().encode(value), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-}
-
 function getDefaultHostedOrganizationName(user: HostedUser) {
   const name = user.name?.trim() || user.email.split("@")[0] || "OpenSEO";
   return `${name}'s workspace`;
@@ -47,26 +29,8 @@ function getDefaultHostedOrganizationSlug(user: HostedUser) {
   return `${slugify(slugSource)}-${suffix}`;
 }
 
-async function findFirstOrganizationIdForUser(userId: string) {
-  const [existingMembership] = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .orderBy(asc(member.createdAt))
-    .limit(1);
-
-  return existingMembership?.organizationId ?? null;
-}
-
 async function getHostedUser(userId: string) {
-  const hostedUser = await db.query.user.findFirst({
-    columns: {
-      id: true,
-      email: true,
-      name: true,
-    },
-    where: eq(authUser.id, userId),
-  });
+  const hostedUser = await AuthRepository.getHostedUser(userId);
 
   if (!hostedUser?.email) {
     throw new Error("Failed to resolve hosted user for session setup");
@@ -88,7 +52,9 @@ async function createDefaultHostedOrganization(
 
     return createdOrganization.id;
   } catch (error) {
-    const organizationId = await findFirstOrganizationIdForUser(user.id);
+    const organizationId = await AuthRepository.findFirstOrganizationIdForUser(
+      user.id,
+    );
 
     if (organizationId) {
       return organizationId;
@@ -102,7 +68,8 @@ export async function getOrCreateDefaultHostedOrganization(
   userId: string,
   createOrganization: HostedOrganizationCreator,
 ) {
-  const existingOrganizationId = await findFirstOrganizationIdForUser(userId);
+  const existingOrganizationId =
+    await AuthRepository.findFirstOrganizationIdForUser(userId);
 
   if (existingOrganizationId) {
     return existingOrganizationId;

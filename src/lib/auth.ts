@@ -1,10 +1,22 @@
 import { env } from "cloudflare:workers";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { captcha } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
-import { db } from "@/db";
+import { isDisposableEmailDomain } from "@/server/auth/disposable-email";
+import * as d1Schema from "@/db/d1/schema";
+import { d1Db } from "@/db/d1/client";
+import { pgDb } from "@/db/pg/client";
+import * as pgSchema from "@/db/pg/schema";
+import { getDatabaseProvider } from "@/db/provider";
 import { z } from "zod";
+import { isHostedAuthMode } from "@/lib/auth-mode";
 import { createBaseAuthConfig } from "@/lib/auth-config";
+import {
+  getHostedTurnstileSecretKey,
+  hasHostedTurnstileConfig,
+} from "@/lib/auth-turnstile";
 import { getOrCreateDefaultHostedOrganization } from "@/server/auth/default-hosted-organization";
 import {
   sendHostedPasswordResetEmail,
@@ -24,9 +36,32 @@ const hostedBaseUrlSchema = z
   }, "BETTER_AUTH_URL must use https or localhost");
 
 function createAuth() {
-  const baseUrl = getHostedBaseUrl();
+  // Hosted needs the real configured URL (cookies, callbacks, /api/auth routes
+  // all use it). Self-hosted only builds this instance to mint/refresh Search
+  // Console tokens, which never read baseURL — so a placeholder is fine there.
+  const baseUrl = isHostedAuthMode(env.AUTH_MODE)
+    ? getHostedBaseUrl()
+    : "http://localhost";
   const bypassEmail = Reflect.get(env, "BYPASS_EMAIL_VERIFICATION") === "true";
   const baseAuthConfig = createBaseAuthConfig();
+
+  // Turnstile captcha on signup — hosted only. Enforcement is driven by the
+  // server-side secret alone so a client build/runtime site-key mismatch cannot
+  // silently omit the Better Auth captcha plugin. Hosted deployments that expose
+  // the client widget without the matching server secret fail configuration
+  // checks instead of presenting a bypassable captcha.
+  const turnstileSecretKey = getHostedTurnstileSecretKey(env);
+
+  const database =
+    getDatabaseProvider() === "postgres"
+      ? drizzleAdapter(pgDb, {
+          provider: "pg",
+          schema: pgSchema,
+        })
+      : drizzleAdapter(d1Db, {
+          provider: "sqlite",
+          schema: d1Schema,
+        });
 
   const auth = betterAuth({
     baseURL: baseUrl,
@@ -58,13 +93,37 @@ function createAuth() {
         },
     socialProviders: getSocialProviders(),
     trustedOrigins: getTrustedOrigins(baseUrl),
-    database: drizzleAdapter(db, {
-      provider: "sqlite",
-    }),
-    plugins: [...baseAuthConfig.plugins, tanstackStartCookies()],
+    database,
+    plugins: [
+      ...baseAuthConfig.plugins,
+      ...(turnstileSecretKey
+        ? [
+            captcha({
+              provider: "cloudflare-turnstile",
+              secretKey: turnstileSecretKey,
+              endpoints: ["/sign-up/email"],
+            }),
+          ]
+        : []),
+      tanstackStartCookies(),
+    ],
     databaseHooks: {
       user: {
         create: {
+          // Hosted only: keep cheap mass-signups off the free plan by rejecting
+          // throwaway-inbox domains before the user row is created. Self-hosted
+          // has no shared credit pool to protect, so it's left untouched.
+          before: async (user) => {
+            if (
+              isHostedAuthMode(env.AUTH_MODE) &&
+              isDisposableEmailDomain(user.email)
+            ) {
+              throw new APIError("BAD_REQUEST", {
+                message: "Please sign up with a non-disposable email address.",
+              });
+            }
+            return { data: user };
+          },
           after: async (user) => {
             await syncHostedSignupContact(user);
           },
@@ -142,11 +201,14 @@ export function getHostedBaseUrl() {
   return hostedBaseUrlSchema.parse(baseUrl);
 }
 
+// Required in hosted mode, and in self-hosted mode when Search Console is
+// enabled (it keys the OAuth-token encryption and is needed to build the auth
+// instance that mints/refreshes Search Console tokens).
 function getHostedSecret() {
   const secret = env.BETTER_AUTH_SECRET?.trim();
 
   if (!secret) {
-    throw new Error("BETTER_AUTH_SECRET is required in hosted mode");
+    throw new Error("BETTER_AUTH_SECRET is required");
   }
 
   if (secret.length < 32) {
@@ -157,6 +219,15 @@ function getHostedSecret() {
 }
 
 function getSocialProviders() {
+  // Google social login is hosted-only. Self-hosted builds the auth instance
+  // solely for Search Console token ops, which use the genericOAuth provider
+  // (createBaseAuthConfig) with its own creds — so it must NOT require the
+  // social-login config here, otherwise getAuth() construction would be coupled
+  // to GSC creds rather than just BETTER_AUTH_SECRET.
+  if (!isHostedAuthMode(env.AUTH_MODE)) {
+    return {};
+  }
+
   return {
     google: getGoogleSocialProviderConfig(),
   };
@@ -202,8 +273,9 @@ export function hasHostedAuthConfig() {
     getHostedSecret();
     getGoogleSocialProviderConfig();
     return (
-      Reflect.get(env, "BYPASS_EMAIL_VERIFICATION") === "true" ||
-      hasHostedAuthEmailConfig()
+      hasHostedTurnstileConfig(env) &&
+      (Reflect.get(env, "BYPASS_EMAIL_VERIFICATION") === "true" ||
+        hasHostedAuthEmailConfig())
     );
   } catch {
     return false;

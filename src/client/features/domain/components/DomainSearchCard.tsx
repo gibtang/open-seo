@@ -1,13 +1,14 @@
 import type { FormEvent } from "react";
 import { AlertCircle, Search } from "lucide-react";
 import { getFieldError, getFormError } from "@/client/lib/forms";
-import type { useDomainOverviewController } from "@/client/features/domain/useDomainOverviewController";
+import type { DomainOverviewControlsForm } from "@/client/features/domain/DomainOverviewPage";
 import { toSortMode } from "@/client/features/domain/utils";
 import type { DomainSortMode } from "@/client/features/domain/types";
-import { LOCATION_OPTIONS } from "@/client/features/keywords/locations";
+import { LABS_LOCATION_OPTIONS } from "@/client/features/keywords/locations";
+import { LocationSelect } from "@/client/components/LocationSelect";
 
 type Props = {
-  controlsForm: ReturnType<typeof useDomainOverviewController>["controlsForm"];
+  controlsForm: DomainOverviewControlsForm;
   isLoading: boolean;
   onSubmit: (event: FormEvent) => void;
   onSortChange: (sort: DomainSortMode) => void;
@@ -54,21 +55,15 @@ export function DomainSearchCard({
 
           <controlsForm.Field name="locationCode">
             {(field) => (
-              <select
-                className="select select-bordered shrink-0"
+              <LocationSelect
                 value={field.state.value}
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  field.handleChange(next);
-                  onLocationChange(next);
+                options={LABS_LOCATION_OPTIONS}
+                className="w-full lg:w-44 lg:shrink-0"
+                onChange={(code) => {
+                  field.handleChange(code);
+                  onLocationChange(code);
                 }}
-              >
-                {LOCATION_OPTIONS.map((option) => (
-                  <option key={option.code} value={option.code}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              />
             )}
           </controlsForm.Field>
 
@@ -78,7 +73,7 @@ export function DomainSearchCard({
                 className="select select-bordered shrink-0"
                 value={field.state.value}
                 onChange={(event) => {
-                  const next = toSortMode(event.target.value) ?? "rank";
+                  const next = toSortMode(event.target.value) ?? "traffic";
                   field.handleChange(next);
                   onSortChange(next);
                 }}

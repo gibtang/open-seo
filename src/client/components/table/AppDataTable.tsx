@@ -2,6 +2,7 @@ import {
   flexRender,
   getCoreRowModel,
   getExpandedRowModel,
+  getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
@@ -38,15 +39,20 @@ type UseAppTableOptions<TData> = Omit<
 > & {
   withSorting?: boolean;
   withExpanded?: boolean;
+  withPagination?: boolean;
 };
 
 export function useAppTable<TData>(options: UseAppTableOptions<TData>) {
-  const { withSorting, withExpanded, ...tableOptions } = options;
+  const { withSorting, withExpanded, withPagination, ...tableOptions } =
+    options;
   return useReactTable({
     ...tableOptions,
     getCoreRowModel: getCoreRowModel(),
     ...(withSorting ? { getSortedRowModel: getSortedRowModel() } : {}),
     ...(withExpanded ? { getExpandedRowModel: getExpandedRowModel() } : {}),
+    ...(withPagination
+      ? { getPaginationRowModel: getPaginationRowModel() }
+      : {}),
   });
 }
 
@@ -182,11 +188,7 @@ export function AppDataTable<TData>({
                   .join(" ")}
               >
                 {row.getVisibleCells().map((cell) => {
-                  const rawMeta: unknown = cell.column.columnDef.meta;
-                  const meta = isAppColumnMeta<TData>(rawMeta)
-                    ? rawMeta
-                    : undefined;
-                  const metaClass = meta?.cellClassName;
+                  const metaClass = cell.column.columnDef.meta?.cellClassName;
                   return (
                     <td
                       key={cell.id}
@@ -224,8 +226,7 @@ function HeaderCell<TData>({
   fixedLayout?: boolean;
   stickyHeader?: boolean;
 }) {
-  const rawMeta: unknown = header.column.columnDef.meta;
-  const meta = isAppColumnMeta<TData>(rawMeta) ? rawMeta : undefined;
+  const meta = header.column.columnDef.meta;
   return (
     <th
       className={[
@@ -241,8 +242,4 @@ function HeaderCell<TData>({
         : flexRender(header.column.columnDef.header, header.getContext())}
     </th>
   );
-}
-
-function isAppColumnMeta<TData>(value: unknown): value is AppColumnMeta<TData> {
-  return typeof value === "object" && value !== null;
 }

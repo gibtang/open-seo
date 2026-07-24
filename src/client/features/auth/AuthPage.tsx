@@ -4,10 +4,6 @@ import {
   getOAuthSignedQuery,
 } from "@/lib/auth-redirect";
 import { isHostedClientAuthMode } from "@/lib/auth-mode";
-import {
-  getFieldError as getSharedFieldError,
-  getFormError as getSharedFormError,
-} from "@/client/lib/forms";
 
 export const authRedirectSearchSchema = z.object({
   redirect: z.string().optional(),
@@ -26,14 +22,6 @@ export function useAuthPageState(redirect: string | undefined) {
     oauthQuery,
     isHostedMode,
   };
-}
-
-export function getFieldError(errors: readonly unknown[]) {
-  return getSharedFieldError(errors);
-}
-
-export function getFormError(error: unknown) {
-  return getSharedFormError(error);
 }
 
 export function AuthMethodChooser({
@@ -55,7 +43,7 @@ export function AuthMethodChooser({
     <div className="space-y-3">
       <button
         type="button"
-        className="btn w-full bg-white text-neutral border border-base-content/15 hover:bg-base-100 hover:border-base-content/25 disabled:bg-base-300"
+        className="btn w-full border border-black/10 bg-white text-neutral-900 hover:border-black/20 hover:bg-neutral-50 disabled:bg-white disabled:text-neutral-500 disabled:opacity-70"
         onClick={onContinueWithGoogle}
         disabled={disabled || isBusy}
       >
@@ -65,7 +53,7 @@ export function AuthMethodChooser({
 
       <button
         type="button"
-        className="btn btn-soft w-full"
+        className="btn w-full"
         onClick={onContinueWithEmail}
         disabled={disabled || isBusy}
       >
@@ -134,8 +122,12 @@ export function AuthPageCard({
 
 export function AuthPageShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-[100dvh] flex flex-col items-center justify-center p-4 bg-base-200">
-      {children}
+    // `h-[100dvh]` + `overflow-y-auto` makes this a scroll container, and the
+    // auto-margin child centers when it fits but stays fully reachable (top and
+    // bottom) when it's taller than the viewport. Plain `justify-center` clips
+    // the overflow with no way to scroll to it.
+    <div className="h-[100dvh] flex flex-col items-center overflow-y-auto p-4 bg-base-200">
+      <div className="m-auto flex w-full flex-col items-center">{children}</div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { parse as parseTld } from "tldts";
 import { z } from "zod";
 
 /**
@@ -12,6 +13,19 @@ export function normalizeDomain(input: string): string {
   return hostname.replace(/^www\./, "");
 }
 
+/**
+ * True when `host` resolves to a real registrable domain (public-suffix list),
+ * rejecting IPs and fake TLDs like `example.por` before they reach DataForSEO.
+ */
+export function isValidDomainHost(host: string): boolean {
+  const parsed = parseTld(host, { allowPrivateDomains: true });
+  return (
+    !parsed.isIp &&
+    !!parsed.publicSuffix &&
+    (parsed.isIcann === true || parsed.isPrivate === true)
+  );
+}
+
 /** Zod field: accepts a bare domain or full URL, outputs a clean hostname. */
 export const domainField = z
   .string()
@@ -20,18 +34,24 @@ export const domainField = z
   .transform((val, ctx) => {
     try {
       const hostname = normalizeDomain(val);
-      if (!hostname.includes(".")) {
-        ctx.addIssue({ code: "custom", message: "Invalid domain format" });
+      if (!hostname.includes(".") || !isValidDomainHost(hostname)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Enter a valid domain like example.com",
+        });
         return z.NEVER;
       }
       return hostname;
     } catch {
-      ctx.addIssue({ code: "custom", message: "Invalid domain format" });
+      ctx.addIssue({
+        code: "custom",
+        message: "Enter a valid domain like example.com",
+      });
       return z.NEVER;
     }
   });
 
-const booleanSearchParamSchema = z
+export const booleanSearchParamSchema = z
   .union([z.boolean(), z.enum(["true", "false"])])
   .transform((value) => value === true || value === "true");
 
@@ -39,8 +59,8 @@ export const domainOverviewSchema = z.object({
   projectId: z.string().uuid(),
   domain: z.string().min(1, "Domain is required").max(255),
   includeSubdomains: z.boolean().default(true),
-  locationCode: z.number().int().positive().default(2840),
-  languageCode: z.string().min(2).max(8).default("en"),
+  locationCode: z.number().int().positive().optional(),
+  languageCode: z.string().min(2).max(8).optional(),
 });
 
 /* ------------------------------------------------------------------ */
@@ -54,8 +74,8 @@ const domainTabs = ["keywords", "pages"] as const;
 export const domainKeywordSuggestionsSchema = z.object({
   projectId: z.string().uuid(),
   domain: domainField,
-  locationCode: z.number().int().positive(),
-  languageCode: z.string().min(2).max(8),
+  locationCode: z.number().int().positive().optional(),
+  languageCode: z.string().min(2).max(8).optional(),
 });
 
 export const DOMAIN_KEYWORDS_PAGE_SIZES = [50, 100, 200] as const;
@@ -99,8 +119,8 @@ export const domainKeywordsPageRequestSchema = z.object({
   projectId: z.string().uuid(),
   domain: z.string().min(1).max(255),
   includeSubdomains: z.boolean().default(true),
-  locationCode: z.number().int().positive().default(2840),
-  languageCode: z.string().min(2).max(8).default("en"),
+  locationCode: z.number().int().positive().optional(),
+  languageCode: z.string().min(2).max(8).optional(),
   page: z.number().int().positive().default(1),
   pageSize: z
     .number()
@@ -109,8 +129,8 @@ export const domainKeywordsPageRequestSchema = z.object({
       (DOMAIN_KEYWORDS_PAGE_SIZES as readonly number[]).includes(value),
     )
     .default(DEFAULT_DOMAIN_KEYWORDS_PAGE_SIZE),
-  sortMode: z.enum(domainSortModes).default("rank"),
-  sortOrder: z.enum(domainSortOrders).default("asc"),
+  sortMode: z.enum(domainSortModes).default("traffic"),
+  sortOrder: z.enum(domainSortOrders).default("desc"),
   filters: domainKeywordsFiltersSchema.default({}),
   search: z.string().optional(),
 });
@@ -121,8 +141,8 @@ export const domainPagesPageRequestSchema = z.object({
   projectId: z.string().uuid(),
   domain: z.string().min(1).max(255),
   includeSubdomains: z.boolean().default(true),
-  locationCode: z.number().int().positive().default(2840),
-  languageCode: z.string().min(2).max(8).default("en"),
+  locationCode: z.number().int().positive().optional(),
+  languageCode: z.string().min(2).max(8).optional(),
   page: z.number().int().positive().default(1),
   pageSize: z
     .number()
@@ -133,6 +153,7 @@ export const domainPagesPageRequestSchema = z.object({
     .default(DEFAULT_DOMAIN_KEYWORDS_PAGE_SIZE),
   sortMode: z.enum(domainPagesSortModes).default("traffic"),
   sortOrder: z.enum(domainSortOrders).default("desc"),
+  filters: domainKeywordsFiltersSchema.default({}),
   search: z.string().optional(),
 });
 
@@ -152,7 +173,6 @@ export const domainSearchSchema = z.object({
   sort: z.enum(domainSortModes).optional(),
   order: z.enum(domainSortOrders).optional(),
   tab: z.enum(domainTabs).optional(),
-  search: z.string().optional(),
   loc: optionalSearchPositiveIntParam,
   page: optionalSearchPositiveIntParam,
   size: z.coerce
@@ -175,4 +195,12 @@ export const domainSearchSchema = z.object({
   maxKd: filterNumberParam,
   minRank: filterNumberParam,
   maxRank: filterNumberParam,
+  pInclude: filterStringParam,
+  pExclude: filterStringParam,
+  pMinTraffic: filterNumberParam,
+  pMaxTraffic: filterNumberParam,
+  pMinVol: filterNumberParam,
+  pMaxVol: filterNumberParam,
 });
+
+export type DomainSearchParams = z.infer<typeof domainSearchSchema>;

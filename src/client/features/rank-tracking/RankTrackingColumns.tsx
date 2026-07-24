@@ -1,10 +1,10 @@
 import { useMemo, type MutableRefObject } from "react";
 import { ArrowUp, ArrowDown } from "lucide-react";
-import type { ColumnDef, SortingFn } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import { makeSelectionColumn } from "@/client/components/table/AppDataTable";
 import type { RankTrackingRow } from "@/types/schemas/rank-tracking";
+import { formatLocationLabel } from "@/shared/keyword-locations";
 import {
-  comparePositions,
   CpcCell,
   DeviceRankCell,
   DeviceUrlCell,
@@ -61,71 +61,79 @@ export function SortableHeader({
   );
 }
 
-const nullsLastNumeric: SortingFn<RankTrackingRow> = (rowA, rowB, columnId) => {
-  const a = rowA.getValue<number | null>(columnId);
-  const b = rowB.getValue<number | null>(columnId);
-  if (a == null && b == null) return 0;
-  if (a == null) return 1;
-  if (b == null) return -1;
-  return a - b;
-};
-
-const volumeColumn: ColumnDef<RankTrackingRow> = {
-  id: "volume",
-  accessorKey: "searchVolume",
-  header: ({ column }) => (
-    <SortableHeader column={column} label="Volume" id="volume" />
-  ),
-  size: 90,
-  cell: ({ getValue }) => <VolumeCell value={getValue<number | null>()} />,
-  sortingFn: nullsLastNumeric,
-};
+// Local configs fetch volume scoped to the tracked city, so the header must
+// say which number the user is looking at — national volume can overstate
+// local demand by orders of magnitude.
+function makeVolumeColumn(locationLabel?: string): ColumnDef<RankTrackingRow> {
+  return {
+    id: "volume",
+    accessorFn: (row) => row.searchVolume ?? undefined,
+    header: ({ column }) => (
+      <SortableHeader
+        column={column}
+        label={locationLabel ? "Local volume" : "Volume"}
+        id="volume"
+        tooltip={
+          locationLabel
+            ? `Estimated monthly searches in ${locationLabel} from Google Ads`
+            : undefined
+        }
+      />
+    ),
+    size: 90,
+    cell: ({ getValue }) => (
+      <VolumeCell value={getValue<number | undefined>() ?? null} />
+    ),
+    sortUndefined: "last",
+  };
+}
 
 const kdColumn: ColumnDef<RankTrackingRow> = {
   id: "kd",
-  accessorKey: "keywordDifficulty",
+  accessorFn: (row) => row.keywordDifficulty ?? undefined,
   header: ({ column }) => <SortableHeader column={column} label="KD" id="kd" />,
   size: 70,
-  cell: ({ getValue }) => <DifficultyCell value={getValue<number | null>()} />,
-  sortingFn: nullsLastNumeric,
+  cell: ({ getValue }) => (
+    <DifficultyCell value={getValue<number | undefined>() ?? null} />
+  ),
+  sortUndefined: "last",
 };
 
 const cpcColumn: ColumnDef<RankTrackingRow> = {
   id: "cpc",
-  accessorKey: "cpc",
+  accessorFn: (row) => row.cpc ?? undefined,
   header: ({ column }) => (
     <SortableHeader column={column} label="CPC" id="cpc" />
   ),
   size: 80,
-  cell: ({ getValue }) => <CpcCell value={getValue<number | null>()} />,
-  sortingFn: nullsLastNumeric,
-};
-
-const positionSort: SortingFn<RankTrackingRow> = (rowA, rowB, columnId) => {
-  const device = columnId === "desktopPosition" ? "desktop" : "mobile";
-  return comparePositions(
-    rowA.original[device].position,
-    rowB.original[device].position,
-  );
-};
-
-function makeSelectColumn(
-  anchorRef: MutableRefObject<SelectionAnchor | null>,
-): ColumnDef<RankTrackingRow> {
-  return makeSelectionColumn<RankTrackingRow>(anchorRef);
-}
-
-const keywordColumn: ColumnDef<RankTrackingRow> = {
-  id: "keyword",
-  accessorKey: "keyword",
-  header: ({ column }) => (
-    <SortableHeader column={column} label="Keyword" id="keyword" />
-  ),
   cell: ({ getValue }) => (
-    <span className="font-medium">{getValue<string>()}</span>
+    <CpcCell value={getValue<number | undefined>() ?? null} />
   ),
-  sortingFn: "alphanumeric",
+  sortUndefined: "last",
 };
+
+function makeKeywordColumn(
+  onKeywordClick: (row: RankTrackingRow) => void,
+): ColumnDef<RankTrackingRow> {
+  return {
+    id: "keyword",
+    accessorKey: "keyword",
+    header: ({ column }) => (
+      <SortableHeader column={column} label="Keyword" id="keyword" />
+    ),
+    cell: ({ row }) => (
+      <button
+        type="button"
+        className="font-medium text-left link link-hover decoration-dotted underline-offset-2"
+        onClick={() => onKeywordClick(row.original)}
+        title="View position history"
+      >
+        {row.original.keyword}
+      </button>
+    ),
+    sortingFn: "alphanumeric",
+  };
+}
 
 function makeDeviceColumn(
   device: "desktop" | "mobile",
@@ -133,14 +141,14 @@ function makeDeviceColumn(
   const id = device === "desktop" ? "desktopPosition" : "mobilePosition";
   return {
     id,
-    accessorFn: (row) => row[device].position,
+    accessorFn: (row) => row[device].position ?? undefined,
     header: ({ column }) => (
       <SortableHeader column={column} label="Position" id={id} />
     ),
     size: 120,
     maxSize: 140,
     cell: ({ row }) => <DeviceRankCell result={row.original[device]} />,
-    sortingFn: positionSort,
+    sortUndefined: "last",
   };
 }
 
@@ -188,16 +196,29 @@ function makeSerpColumn(
   };
 }
 
-export function useRankTrackingColumns(
-  showDesktop: boolean,
-  showMobile: boolean,
-  domain: string,
-  selectAnchorRef: MutableRefObject<SelectionAnchor | null>,
-): ColumnDef<RankTrackingRow>[] {
+export function useRankTrackingColumns(options: {
+  showDesktop: boolean;
+  showMobile: boolean;
+  domain: string;
+  selectAnchorRef: MutableRefObject<SelectionAnchor | null>;
+  onKeywordClick: (row: RankTrackingRow) => void;
+  locationName?: string | null;
+}): ColumnDef<RankTrackingRow>[] {
+  const {
+    showDesktop,
+    showMobile,
+    domain,
+    selectAnchorRef,
+    onKeywordClick,
+    locationName,
+  } = options;
+  const locationLabel = locationName
+    ? formatLocationLabel(locationName, 2)
+    : undefined;
   return useMemo(() => {
     const cols: ColumnDef<RankTrackingRow>[] = [
-      makeSelectColumn(selectAnchorRef),
-      keywordColumn,
+      makeSelectionColumn<RankTrackingRow>(selectAnchorRef),
+      makeKeywordColumn(onKeywordClick),
     ];
     if (showDesktop) {
       cols.push(makeDeviceColumn("desktop"));
@@ -207,7 +228,7 @@ export function useRankTrackingColumns(
       cols.push(makeDeviceColumn("mobile"));
       cols.push(makeUrlColumn("mobile", domain));
     }
-    cols.push(volumeColumn, kdColumn, cpcColumn);
+    cols.push(makeVolumeColumn(locationLabel), kdColumn, cpcColumn);
     if (showDesktop) {
       cols.push(makeSerpColumn("desktop"));
     }
@@ -215,5 +236,12 @@ export function useRankTrackingColumns(
       cols.push(makeSerpColumn("mobile"));
     }
     return cols;
-  }, [showDesktop, showMobile, domain, selectAnchorRef]);
+  }, [
+    showDesktop,
+    showMobile,
+    domain,
+    selectAnchorRef,
+    onKeywordClick,
+    locationLabel,
+  ]);
 }

@@ -8,7 +8,10 @@ import {
   shouldValidateFieldOnChange,
 } from "@/client/lib/forms";
 import type { BacklinksSearchState } from "./backlinksPageTypes";
-import { resolveBacklinksSearchScope } from "./backlinksSearchScope";
+import {
+  inferBacklinksSearchScopeFromTarget,
+  resolveBacklinksSearchScope,
+} from "./backlinksSearchScope";
 
 type SearchDraft = Pick<BacklinksSearchState, "target" | "scope">;
 
@@ -50,14 +53,12 @@ export function BacklinksSearchCard({
   canOpenSearch,
   errorMessage,
   initialValues,
-  isFetching,
   onSubmit,
   tabLimit,
 }: {
   canOpenSearch?: (values: SearchDraft) => boolean;
   errorMessage: string | null;
   initialValues: SearchDraft;
-  isFetching: boolean;
   onSubmit: (values: SearchDraft) => void;
   tabLimit?: number;
 }) {
@@ -107,14 +108,14 @@ export function BacklinksSearchCard({
           }}
         >
           <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+            <div className="flex flex-col gap-3 lg:flex-row">
               <form.Field name="target">
                 {(field) => {
                   const targetError = getFieldError(field.state.meta.errors);
 
                   return (
                     <label
-                      className={`input input-bordered lg:col-span-10 flex items-center gap-2 ${targetError ? "input-error" : ""}`}
+                      className={`input input-bordered flex flex-1 items-center gap-2 ${targetError ? "input-error" : ""}`}
                     >
                       <Search className="size-4 text-base-content/60" />
                       <input
@@ -126,11 +127,7 @@ export function BacklinksSearchCard({
                           if (!userSelectedScope) {
                             form.setFieldValue(
                               "scope",
-                              resolveBacklinksSearchScope({
-                                target: nextTarget,
-                                selectedScope: form.state.values.scope,
-                                userSelectedScope: false,
-                              }),
+                              inferBacklinksSearchScopeFromTarget(nextTarget),
                             );
                           }
                         }}
@@ -144,10 +141,10 @@ export function BacklinksSearchCard({
                 {(isSubmitting) => (
                   <button
                     type="submit"
-                    className="btn btn-primary lg:col-span-2"
-                    disabled={isFetching || isSubmitting}
+                    className="btn btn-primary shrink-0 px-6"
+                    disabled={isSubmitting}
                   >
-                    {isFetching || isSubmitting ? "Loading..." : "Search"}
+                    {isSubmitting ? "Loading..." : "Search"}
                   </button>
                 )}
               </form.Subscribe>

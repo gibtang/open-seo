@@ -1,3 +1,4 @@
+import { waitUntil } from "cloudflare:workers";
 import {
   OAuthProvider,
   type AuthRequest,
@@ -12,11 +13,14 @@ import {
   MCP_SCOPE,
 } from "@/lib/oauth-resource";
 import { asAppError } from "@/server/lib/errors";
+import { recordMcpAuthorized } from "@/server/features/activation/mcpActivation";
+import { captureServerEvent } from "@/server/lib/posthog";
 import {
   createWorkersOAuthMcpProps,
   MCP_ROUTE,
   withWorkersOAuthMcpScopes,
 } from "@/server/mcp/context";
+import { normalizeClientRegistrationRequest } from "@/server/mcp/oauth-registration";
 import { getPublicOrigin } from "@/server/mcp/public-origin";
 import { handleAuthenticatedOpenSeoMcpRequest } from "@/server/mcp/transport";
 import { resolveHostedContext } from "@/middleware/ensure-user/hosted";
@@ -108,7 +112,20 @@ function oauthErrorResponse(error: {
   status: number;
   headers: Record<string, string>;
 }) {
-  console.warn(`[oauth] ${error.status} ${error.code}: ${error.description}`);
+  // 401s here are the standard OAuth discovery handshake, not failures: an
+  // unauthenticated /mcp hit returns `invalid_token` (which triggers the
+  // client's .well-known discovery), and the DCR client_secret_post shim makes
+  // a client's first token attempt return `invalid_client` before it retries
+  // with the secret. Log those at debug so they stop masquerading as errors;
+  // keep 5xx at error and everything else (bad client metadata, etc.) at warn.
+  const line = `[oauth] ${error.status} ${error.code}: ${error.description}`;
+  if (error.status === 401) {
+    console.debug(line);
+  } else if (error.status >= 500) {
+    console.error(line);
+  } else {
+    console.warn(line);
+  }
 
   const headers = new Headers(error.headers);
   headers.set("Content-Type", "application/json");
@@ -350,6 +367,20 @@ async function handleOAuthConsentResponse(
     props,
   });
 
+  await recordMcpAuthorized(context.organizationId);
+
+  waitUntil(
+    captureServerEvent({
+      distinctId: context.userId,
+      event: "mcp:authorize_success",
+      organizationId: context.organizationId,
+      properties: {
+        client_id: authRequest.clientId,
+        scopes: scopes.join(" "),
+      },
+    }),
+  );
+
   return jsonResponse({ redirectTo });
 }
 
@@ -407,5 +438,21 @@ export function createOpenSeoOAuthProvider(appFetch: AppFetch) {
     onError: oauthErrorResponse,
   };
 
-  return new OAuthProvider(options);
+  const provider = new OAuthProvider(options);
+
+  return {
+    async fetch(request: Request, env: OpenSeoOAuthEnv, ctx: ExecutionContext) {
+      const url = new URL(request.url);
+
+      if (url.pathname === OAUTH_REGISTER_PATH) {
+        // Cloudflare's provider can reject public DCR clients, but Perplexity
+        // does not appear to retry as confidential and instead expects a
+        // client_secret. Normalize before handing the request to Cloudflare so
+        // it still owns client creation, secret hashing, and token storage.
+        request = await normalizeClientRegistrationRequest(request);
+      }
+
+      return provider.fetch(request, env, ctx);
+    },
+  };
 }

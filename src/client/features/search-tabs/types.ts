@@ -1,4 +1,3 @@
-import type { DomainSortMode, SortOrder } from "@/client/features/domain/types";
 import type {
   KeywordMode,
   ResultLimit,
@@ -15,17 +14,16 @@ export type DomainSearchTabInput = {
   type: "domain";
   domain: string;
   subdomains: boolean;
-  sort: DomainSortMode;
-  order: SortOrder;
-  locationCode: number;
+  locationCode?: number;
 };
 
 export type KeywordSearchTabInput = {
   type: "keyword";
   keyword: string;
-  locationCode: number;
+  locationCode?: number;
   resultLimit: ResultLimit;
   mode: KeywordMode;
+  clickstream: boolean;
 };
 
 export type SearchTabInput =

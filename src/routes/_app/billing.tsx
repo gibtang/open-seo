@@ -1,10 +1,12 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { AutumnProvider, useCustomer } from "autumn-js/react";
-import { useState } from "react";
+import { useCustomer } from "autumn-js/react";
+import { useEffect, useState } from "react";
 import { useSession } from "@/lib/auth-client";
 import { isHostedClientAuthMode } from "@/lib/auth-mode";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
+import { getStoredRedditAttribution } from "@/client/lib/reddit-attribution";
 import { BillingUsageChart } from "@/client/features/billing/BillingUsageChart";
+import { BillingFeatureBreakdown } from "@/client/features/billing/BillingFeatureBreakdown";
 import { parseTopUpAmount } from "@/client/features/billing/HostedBillingContentUtils";
 import { getBillingRouteState } from "@/client/features/billing/route-state";
 import { getCustomerPlanStatus } from "@/client/features/billing/plan-detection";
@@ -17,6 +19,7 @@ import {
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
   autumnSeoDataCreditsToUsd,
 } from "@/shared/billing";
+import { captureRedditConversionEvent } from "@/serverFunctions/redditConversions";
 
 export const Route = createFileRoute("/_app/billing")({
   beforeLoad: () => {
@@ -28,14 +31,6 @@ export const Route = createFileRoute("/_app/billing")({
 });
 
 function BillingPage() {
-  return (
-    <AutumnProvider>
-      <BillingPageContent />
-    </AutumnProvider>
-  );
-}
-
-function BillingPageContent() {
   const { data: session, isPending: isSessionPending } = useSession();
   const [topUpAmount, setTopUpAmount] = useState("20");
   const [isPending, setIsPending] = useState(false);
@@ -68,6 +63,20 @@ function BillingPageContent() {
 
   const { isValid: isValidTopUp, parsed: parsedTopUpAmount } =
     parseTopUpAmount(topUpAmount);
+  const checkoutCompleted =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("checkout") === "success";
+
+  useEffect(() => {
+    if (!checkoutCompleted || billingRouteState !== "ready") return;
+
+    const attribution = getStoredRedditAttribution();
+    if (!attribution) return;
+
+    void captureRedditConversionEvent({
+      data: { attribution, eventType: "PURCHASE" },
+    });
+  }, [billingRouteState, checkoutCompleted]);
 
   if (billingRouteState === "loading") {
     return null;
@@ -165,7 +174,7 @@ function BillingPageContent() {
           <div className="text-sm">
             <span className="font-medium">Plan</span>{" "}
             <span className="text-base-content/50">
-              {isFreePlan ? "Free Trial" : "Base Plan"}
+              {isFreePlan ? "Free Plan" : "Base Plan"}
             </span>
           </div>
 
@@ -202,7 +211,7 @@ function BillingPageContent() {
                       customerQuery.attach({
                         planId: AUTUMN_PAID_PLAN_ID,
                         redirectMode: "always",
-                        successUrl: window.location.href,
+                        successUrl: `${window.location.origin}${window.location.pathname}?checkout=success`,
                       }),
                     "We couldn't start the checkout. Please try again.",
                   )
@@ -293,6 +302,9 @@ function BillingPageContent() {
 
       {/* Usage chart */}
       <BillingUsageChart />
+
+      {/* Per-feature usage breakdown */}
+      <BillingFeatureBreakdown />
 
       {error ? <p className="text-sm text-error">{error}</p> : null}
 

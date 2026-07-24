@@ -25,6 +25,9 @@ function AuthPageLayout() {
       return;
     }
 
+    // Already authenticated: hand off to the destination. If the user is
+    // unverified, that route's useHostedAuthRouteGuard bounces them to
+    // /verify-email — this layout doesn't duplicate that rule.
     void navigate({ href: redirectTo, replace: true });
   }, [navigate, redirectTo, session?.user?.id]);
 

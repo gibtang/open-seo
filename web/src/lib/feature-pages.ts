@@ -9,9 +9,7 @@ export type FeaturePage = {
   primaryKeyword: string;
   secondaryKeywords: string[];
   imageAlt: string;
-  imagePlaceholder: string;
-  imageSrc?: string;
-  ctaLabel?: string;
+  imageSrc: string;
   workflows: Array<{
     title: string;
     description: string;
@@ -20,6 +18,7 @@ export type FeaturePage = {
     label: string;
     value: string;
   }>;
+  showMetrics?: boolean;
   useCases: string[];
   differentiators: string[];
   related: Array<{
@@ -30,6 +29,19 @@ export type FeaturePage = {
     question: string;
     answer: string;
   }>;
+  guides?: {
+    title: string;
+    description: string;
+    items: Array<{
+      label: string;
+      description: string;
+      href: string;
+    }>;
+    cta: {
+      label: string;
+      href: string;
+    };
+  };
 };
 
 export const featurePages = {
@@ -47,7 +59,6 @@ export const featurePages = {
       "keyword research tools",
     ],
     imageAlt: "OpenSEO keyword research dashboard",
-    imagePlaceholder: "Keyword research screenshot placeholder",
     imageSrc:
       "https://imagedelivery.net/ysLOa6bzFaM49Jxok-TAlw/d77077d0-cdf4-4523-0c41-56a7b4861300/public",
     workflows: [
@@ -73,6 +84,7 @@ export const featurePages = {
       { label: "CPC", value: "Commercial signal" },
       { label: "SERP results", value: "Search context" },
     ],
+    showMetrics: true,
     useCases: [
       "Build a content roadmap from real keyword data.",
       "Find lower-competition variants before writing.",
@@ -84,9 +96,12 @@ export const featurePages = {
       "MCP access so AI agents can research and save keywords for you.",
     ],
     related: [
+      { label: "Keyword Clustering", href: "/docs/skills/keyword-clustering" },
+      {
+        label: "Keyword Research",
+        href: "/docs/skills/keyword-research",
+      },
       { label: "Rank Tracking", href: "/features/rank-tracking" },
-      { label: "Saved Keywords", href: "/features/saved-keywords" },
-      { label: "OpenSEO MCP", href: "/features/mcp" },
     ],
     faqs: [
       {
@@ -97,7 +112,7 @@ export const featurePages = {
       {
         question: "Can I use OpenSEO as a free keyword research tool?",
         answer:
-          "OpenSEO is open source and can be self-hosted. The managed app also keeps keyword research tied to transparent usage instead of a large fixed subscription to a closed SEO suite.",
+          "Not unlimited: quality keyword data costs money everywhere, which is why the big SEO suites run $100/month and up. OpenSEO is the most affordable option; you can start for free, and paid plans start at $10/month with usage credits included. It's also open source, so you can self-host with your own DataForSEO account.",
       },
       {
         question: "Does OpenSEO show live search results?",
@@ -105,6 +120,41 @@ export const featurePages = {
           "Yes. Keyword research can be paired with SERP inspection so you can see ranking pages alongside the metrics.",
       },
     ],
+    guides: {
+      title: "The Keyword Research Strategy Library",
+      description:
+        "Practitioner plays that treat keyword research as demand discovery, not a volume spreadsheet. Each guide is a full walkthrough with the copy-paste MCP prompt that runs it.",
+      items: [
+        {
+          label: "Seed from conversation, not a volume report",
+          description:
+            "Harvest seed keywords from sales calls and support tickets.",
+          href: "/library/keyword-research/seed-from-conversation",
+        },
+        {
+          label: "What are long-tail keywords, and how to mine them",
+          description:
+            "PAA fan-out, autocomplete harvesting, and your own GSC queries.",
+          href: "/library/keyword-research/long-tail-question-mining",
+        },
+        {
+          label: "Search-intent mapping (hot / warm / cold)",
+          description:
+            "Label every keyword by buying temperature before you write.",
+          href: "/library/keyword-research/search-intent-mapping",
+        },
+        {
+          label: "Cluster keywords into topical hubs",
+          description:
+            "One page per intent, plus the keyword cannibalization fix.",
+          href: "/library/keyword-research/cluster-topical-hubs",
+        },
+      ],
+      cta: {
+        label: "Browse the full Strategy Library",
+        href: "/library/keyword-research",
+      },
+    },
   },
   siteAudit: {
     slug: FEATURE_PAGE_SLUGS.siteAudit,
@@ -120,7 +170,6 @@ export const featurePages = {
       "seo audit tools",
     ],
     imageAlt: "OpenSEO site audit report",
-    imagePlaceholder: "Site audit screenshot placeholder",
     imageSrc:
       "https://imagedelivery.net/ysLOa6bzFaM49Jxok-TAlw/53149e87-0027-4fa8-5d13-bcaab60c7100/public",
     workflows: [
@@ -146,6 +195,7 @@ export const featurePages = {
       { label: "Affected pages", value: "Scope" },
       { label: "Audit history", value: "Progress" },
     ],
+    showMetrics: true,
     useCases: [
       "Audit a new site before publishing SEO work.",
       "Find technical issues after a migration or redesign.",
@@ -165,12 +215,12 @@ export const featurePages = {
       {
         question: "What does the OpenSEO site audit tool check?",
         answer:
-          "OpenSEO crawls pages, shows page-level technical signals, and can attach Lighthouse issue details when Lighthouse is enabled.",
+          "Status codes, titles, meta descriptions, headings, indexability signals, image alt coverage, links, and response time for every crawled page. Enable Lighthouse and each page also gets performance, SEO, accessibility, and best-practice issues.",
       },
       {
         question: "Is OpenSEO a free SEO audit tool?",
         answer:
-          "OpenSEO is open source and can be self-hosted. Managed usage depends on the crawl and data costs behind each workflow.",
+          "For smaller sites, yes: the free plan includes site audits up to 50 pages per crawl. Larger crawls need a paid plan, starting at $10/month. OpenSEO is also open source and self-hostable.",
       },
       {
         question: "Who should use OpenSEO Site Audit?",
@@ -193,7 +243,6 @@ export const featurePages = {
       "google backlink checker",
     ],
     imageAlt: "OpenSEO backlinks report",
-    imagePlaceholder: "Backlink checker screenshot placeholder",
     imageSrc:
       "https://imagedelivery.net/ysLOa6bzFaM49Jxok-TAlw/d97206ed-bd64-447c-2b9e-1b9f07c5ec00/public",
     workflows: [
@@ -219,6 +268,7 @@ export const featurePages = {
       { label: "Target URLs", value: "Distribution" },
       { label: "Rank and spam signals", value: "Quality context" },
     ],
+    showMetrics: true,
     useCases: [
       "See who links to a competitor.",
       "Inspect link opportunities for important pages.",
@@ -230,8 +280,11 @@ export const featurePages = {
       "MCP support lets an AI agent pull backlink context during SEO research.",
     ],
     related: [
+      {
+        label: "Link Prospecting",
+        href: "/docs/skills/link-prospecting",
+      },
       { label: "Domain Overview", href: "/features/domain-overview" },
-      { label: "Site Audit", href: "/features/site-audit" },
       { label: "OpenSEO MCP", href: "/features/mcp" },
     ],
     faqs: [
@@ -243,12 +296,12 @@ export const featurePages = {
       {
         question: "Can I check competitor backlinks in OpenSEO?",
         answer:
-          "Yes. OpenSEO's backlink workflow is designed for researching your own domain as well as competitor domains.",
+          "Yes. Enter any domain, yours or a competitor's, and pull its backlinks, referring domains, and top linked pages.",
       },
       {
         question: "How does backlink research connect to SEO planning?",
         answer:
-          "Backlinks add link-profile context that can inform link-building, digital PR, and competitor research alongside your keyword work.",
+          "Backlinks tell you whether a page ranks on content or on authority. Check them before targeting a keyword to judge whether you can realistically outrank the incumbents, and check a competitor's profile to find sites that might link to you too.",
       },
     ],
   },
@@ -256,17 +309,16 @@ export const featurePages = {
     slug: FEATURE_PAGE_SLUGS.domainOverview,
     eyebrow: "Domain Overview",
     navDescription: "Analyze competitor visibility.",
-    title: "Domain analysis tool for competitor SEO research",
+    title: "Domain overview: traffic, keywords, and pages for any domain",
     description:
-      "Review a domain's estimated organic traffic, organic keyword count, and ranking keyword and page data before deciding where to compete.",
-    primaryKeyword: "domain analysis tool",
+      "Get a domain overview of any website: estimated organic traffic, ranking keywords, and top organic pages, with one click into backlink and keyword research.",
+    primaryKeyword: "domain overview",
     secondaryKeywords: [
+      "domain analysis tool",
       "competitor keyword analysis tool",
       "website traffic checker",
-      "competitor analysis seo tool",
     ],
     imageAlt: "OpenSEO domain overview",
-    imagePlaceholder: "Domain overview screenshot placeholder",
     imageSrc:
       "https://imagedelivery.net/ysLOa6bzFaM49Jxok-TAlw/189e22b8-fdf8-46b4-198c-e912beef2300/public",
     workflows: [
@@ -292,6 +344,7 @@ export const featurePages = {
       { label: "Top keywords", value: "Rankings" },
       { label: "Top pages", value: "Organic reach" },
     ],
+    showMetrics: true,
     useCases: [
       "Research a competitor before writing a content plan.",
       "Estimate a site's organic footprint.",
@@ -303,25 +356,33 @@ export const featurePages = {
       "Open-source and self-hostable for teams that want control over their SEO stack.",
     ],
     related: [
+      {
+        label: "Competitor Analysis",
+        href: "/docs/skills/competitor-analysis",
+      },
       { label: "Keyword Research", href: "/features/keyword-research" },
       { label: "Backlink Checker", href: "/features/backlink-checker" },
-      { label: "Rank Tracking", href: "/features/rank-tracking" },
     ],
     faqs: [
       {
-        question: "What does a domain analysis tool show?",
+        question: "What is a domain overview?",
         answer:
-          "It summarizes a domain's organic footprint, including estimated traffic, organic keyword count, ranking keywords, and top organic pages.",
+          "A domain overview is a snapshot of a website's organic search footprint: estimated organic traffic, how many keywords it ranks for, its top ranking keywords, and its top organic pages. It's usually the first step in competitor research because it shows where a site earns its visibility.",
+      },
+      {
+        question: "How does this compare to Semrush Domain Overview?",
+        answer:
+          "OpenSEO covers the core of the same report (estimated traffic, organic keywords, top keywords, and top pages) without a triple-digit monthly seat. OpenSEO is open source, so you can self-host it, and the managed app is $10/month and includes usage credits.",
       },
       {
         question: "Can OpenSEO help with competitor keyword analysis?",
         answer:
-          "Yes. Domain Overview is designed to reveal the keywords and topics a competitor is already visible for.",
+          "Yes. Enter a competitor's domain and you get the keywords it ranks for and its top organic pages: the raw material for finding topics worth building or defending.",
       },
       {
         question: "Is Domain Overview the same as a traffic checker?",
         answer:
-          "It includes traffic-oriented visibility metrics, but the bigger value is connecting that traffic estimate to ranking keywords and top pages.",
+          "Not quite. It includes an estimated-traffic metric, but the value is seeing which keywords and pages produce that traffic, which a plain traffic checker doesn't show.",
       },
     ],
   },
@@ -339,7 +400,6 @@ export const featurePages = {
       "google rank tracker",
     ],
     imageAlt: "OpenSEO rank tracking table",
-    imagePlaceholder: "Rank tracking screenshot placeholder",
     imageSrc:
       "https://imagedelivery.net/ysLOa6bzFaM49Jxok-TAlw/4a0f8508-1527-46a8-c91c-086456f21c00/public",
     workflows: [
@@ -365,6 +425,7 @@ export const featurePages = {
       { label: "SERP features", value: "Context" },
       { label: "Position change", value: "Movement" },
     ],
+    showMetrics: true,
     useCases: [
       "Monitor target keywords after publishing content.",
       "Track launch, migration, and optimization impact.",
@@ -376,9 +437,12 @@ export const featurePages = {
       "OpenSEO can expose ranking data to AI agents through MCP.",
     ],
     related: [
+      { label: "Keyword Clustering", href: "/docs/skills/keyword-clustering" },
+      {
+        label: "Competitor Analysis",
+        href: "/docs/skills/competitor-analysis",
+      },
       { label: "Keyword Research", href: "/features/keyword-research" },
-      { label: "Saved Keywords", href: "/features/saved-keywords" },
-      { label: "OpenSEO MCP", href: "/features/mcp" },
     ],
     faqs: [
       {
@@ -389,7 +453,7 @@ export const featurePages = {
       {
         question: "Does OpenSEO track mobile and desktop rankings?",
         answer:
-          "OpenSEO rank tracking can be configured for mobile, desktop, or both, so teams can compare devices when both are enabled.",
+          "Yes: mobile, desktop, or both. Each tracked domain is configured with the devices you want, and enabling both lets you compare them side by side.",
       },
       {
         question: "How should I choose keywords to track?",
@@ -412,7 +476,6 @@ export const featurePages = {
       "keyword planning",
     ],
     imageAlt: "OpenSEO saved keywords list",
-    imagePlaceholder: "Saved keywords screenshot placeholder",
     imageSrc:
       "https://imagedelivery.net/ysLOa6bzFaM49Jxok-TAlw/8938a529-b443-4d4f-9869-c972f3cef900/public",
     workflows: [
@@ -467,7 +530,7 @@ export const featurePages = {
       {
         question: "How do saved keywords fit into SEO planning?",
         answer:
-          "Saved Keywords keeps promising ideas organized so they can inform content planning, rank tracking decisions, and future research.",
+          "Research fills the list, tags group it into pages and campaigns, and the shortlist feeds rank tracking. Saved keywords are the bridge between finding an opportunity and acting on it.",
       },
     ],
   },
@@ -485,7 +548,6 @@ export const featurePages = {
       "answer engine optimization",
     ],
     imageAlt: "OpenSEO AI brand visibility report",
-    imagePlaceholder: "AI brand visibility screenshot placeholder",
     imageSrc:
       "https://imagedelivery.net/ysLOa6bzFaM49Jxok-TAlw/cde3e4f8-079f-4890-cb17-371087107400/public",
     workflows: [
@@ -558,7 +620,6 @@ export const featurePages = {
       "answer engine optimization tool",
     ],
     imageAlt: "OpenSEO prompt explorer",
-    imagePlaceholder: "Prompt explorer screenshot placeholder",
     imageSrc:
       "https://imagedelivery.net/ysLOa6bzFaM49Jxok-TAlw/9f3d38f2-aa97-417c-ca74-ae378654d700/public",
     workflows: [
@@ -608,7 +669,7 @@ export const featurePages = {
       {
         question: "Why does prompt research matter for SEO?",
         answer:
-          "Prompts reveal comparison, problem, and buying questions that can inform pages, guides, and the pages or domains that appear in returned citations.",
+          "Prompts are the new queries: they show the comparison, problem, and buying questions your customers now ask AI tools. The cited sources show which pages and domains those answers are built on, so you can see where your coverage is missing.",
       },
       {
         question: "Can this help with answer engine optimization?",

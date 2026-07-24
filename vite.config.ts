@@ -5,10 +5,15 @@ import viteReact from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { devtools } from "@tanstack/devtools-vite";
+import { leanWorkerBundle } from "./vite-plugin-lean-worker-bundle";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const port = env.PORT ? Number(env.PORT) : 3001;
+  const port = process.env.PORT
+    ? Number(process.env.PORT)
+    : env.PORT
+      ? Number(env.PORT)
+      : 3001;
   const showDevtools = env.VITE_SHOW_DEVTOOLS !== "false";
   const allowedHosts = [
     env.ALLOWED_HOST,
@@ -17,7 +22,14 @@ export default defineConfig(({ mode }) => {
   const emitSourcemaps = env.POSTHOG_SOURCEMAPS === "true";
 
   return {
-    envPrefix: ["VITE_", "AUTH_MODE", "POSTHOG_PUBLIC_KEY", "POSTHOG_HOST"],
+    envPrefix: [
+      "VITE_",
+      "AUTH_MODE",
+      "BYPASS_EMAIL_VERIFICATION",
+      "POSTHOG_PUBLIC_KEY",
+      "POSTHOG_HOST",
+      "TURNSTILE_SITE_KEY",
+    ],
     server: {
       allowedHosts,
       port,
@@ -31,6 +43,7 @@ export default defineConfig(({ mode }) => {
       outDir: emitSourcemaps ? "dist-sourcemaps" : "dist",
     },
     plugins: [
+      leanWorkerBundle(),
       showDevtools
         ? devtools({
             consolePiping: {
@@ -39,7 +52,7 @@ export default defineConfig(({ mode }) => {
             },
           })
         : null,
-      cloudflare({ viteEnvironment: { name: "ssr" } }),
+      cloudflare({ inspectorPort: false, viteEnvironment: { name: "ssr" } }),
       tsConfigPaths(),
       tanstackStart(),
       viteReact(),
