@@ -55,8 +55,17 @@ function webhookConfigured(config: {
   botToken?: string;
   secret?: string;
   organizationId?: string;
+  allowedChats: string[];
 }): boolean {
-  return Boolean(config.botToken && config.secret && config.organizationId);
+  // Fail closed: the allowlist is REQUIRED, because every command reads or
+  // acts on the whole organization's portfolio data. An unset allowlist must
+  // disable the webhook, never open it to any chat that finds the URL.
+  return Boolean(
+    config.botToken &&
+    config.secret &&
+    config.organizationId &&
+    config.allowedChats.length > 0,
+  );
 }
 
 async function handleCommand(
@@ -78,7 +87,10 @@ async function handleCommand(
     case "projects": {
       if (refs.length === 0) return "No projects in this organization.";
       return refs
-        .map((project) => `- ${project.name}: ${project.domain ?? "(no domain)"} (${project.id})`)
+        .map(
+          (project) =>
+            `- ${project.name}: ${project.domain ?? "(no domain)"} (${project.id})`,
+        )
         .join("\n");
     }
 
@@ -155,11 +167,14 @@ export async function handleTelegramWebhook(
     botToken: await getOptionalEnvValue("TELEGRAM_BOT_TOKEN"),
     secret: await getOptionalEnvValue("TELEGRAM_WEBHOOK_SECRET"),
     organizationId: await getOptionalEnvValue("TELEGRAM_ORGANIZATION_ID"),
+    allowedChats: parseTelegramChatIds(
+      await getOptionalEnvValue("TELEGRAM_ALLOWED_CHAT_IDS"),
+    ),
   };
 
   if (!webhookConfigured(config)) {
     return new Response(
-      "Telegram integration not configured. Set TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, and TELEGRAM_ORGANIZATION_ID (see docs/PORTFOLIO_REVIEWS.md).",
+      "Telegram integration not configured. Set TELEGRAM_BOT_TOKEN, TELEGRAM_WEBHOOK_SECRET, TELEGRAM_ORGANIZATION_ID, and TELEGRAM_ALLOWED_CHAT_IDS (required — the webhook fails closed without it). See docs/PORTFOLIO_REVIEWS.md.",
       { status: 503 },
     );
   }
@@ -171,12 +186,6 @@ export async function handleTelegramWebhook(
     return new Response("Forbidden", { status: 403 });
   }
 
-  // Chat allowlist (TELEGRAM_ALLOWED_CHAT_IDS): when set, only those chats may
-  // issue commands. Empty/unset allows any chat that can reach the webhook URL.
-  const allowedChats = parseTelegramChatIds(
-    await getOptionalEnvValue("TELEGRAM_ALLOWED_CHAT_IDS"),
-  );
-
   const update = telegramUpdateSchema.safeParse(await request.json());
   const message = update.success ? update.data.message : undefined;
   const chatId = message?.chat.id;
@@ -186,7 +195,8 @@ export async function handleTelegramWebhook(
     return new Response("OK");
   }
   const chatKey = String(chatId);
-  if (allowedChats.length > 0 && !allowedChats.includes(chatKey)) {
+  if (!config.allowedChats.includes(chatKey)) {
+    // Fail closed: only allowlisted chats may read org data or trigger runs.
     return new Response("OK");
   }
 
@@ -206,8 +216,8 @@ export async function handleTelegramWebhook(
 
   // Telegram retries non-2xx webhooks; the message outcome must not turn a
   // processed update into a retry loop.
-  return new Response(
-    JSON.stringify({ ok: true, delivered: delivery.ok }),
-    { status: 200, headers: { "Content-Type": "application/json" } },
-  );
+  return new Response(JSON.stringify({ ok: true, delivered: delivery.ok }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 }

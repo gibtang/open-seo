@@ -2,10 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { toast } from "sonner";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
-import {
-  getInventory,
-  setInventoryMeta,
-} from "@/serverFunctions/inventory";
+import { getInventory, setInventoryMeta } from "@/serverFunctions/inventory";
 import {
   decideLifecycleRecommendation,
   getLifecycleRecommendations,
@@ -226,8 +223,8 @@ export function ContentLifecycleCard({ projectId }: { projectId: string }) {
             Per-URL KEEP / UPDATE / MERGE / PRUNE / INVESTIGATE verdicts from
             crawl, Search Console, and Analytics data. Destructive
             recommendations require explicit human approval here — approving
-            records your sign-off; this app never deletes, noindexes, merges,
-            or redirects anything.
+            records your sign-off; this app never deletes, noindexes, merges, or
+            redirects anything.
           </p>
 
           <InventorySection projectId={projectId} />

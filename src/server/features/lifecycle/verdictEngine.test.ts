@@ -139,14 +139,12 @@ describe("classifyUrl", () => {
         .verdict,
     ).toBe("INVESTIGATE");
     expect(
-      classifyUrl(
-        facts({ audit: { ...facts().audit, fetchClass: "blocked" } }),
-      ).verdict,
+      classifyUrl(facts({ audit: { ...facts().audit, fetchClass: "blocked" } }))
+        .verdict,
     ).toBe("INVESTIGATE");
     expect(
-      classifyUrl(
-        facts({ audit: { ...facts().audit, isIndexable: false } }),
-      ).verdict,
+      classifyUrl(facts({ audit: { ...facts().audit, isIndexable: false } }))
+        .verdict,
     ).toBe("INVESTIGATE");
   });
 
@@ -180,7 +178,12 @@ describe("classifyUrl", () => {
           current: { clicks: 2, impressions: 300 },
           previous: { clicks: 50, impressions: 4_000 },
         },
-        ga4: { available: "verified", sessions: 1, engagedSessions: 0, keyEvents: 0 },
+        ga4: {
+          available: "verified",
+          sessions: 1,
+          engagedSessions: 0,
+          keyEvents: 0,
+        },
       }),
     );
     expect(result.verdict).toBe("PRUNE");
@@ -197,7 +200,12 @@ describe("classifyUrl", () => {
           current: { clicks: 0, impressions: 5 },
           previous: { clicks: 0, impressions: 5 },
         },
-        ga4: { available: "verified", sessions: 0, engagedSessions: 0, keyEvents: 0 },
+        ga4: {
+          available: "verified",
+          sessions: 0,
+          engagedSessions: 0,
+          keyEvents: 0,
+        },
       }),
     );
     expect(zero.verdict).not.toBe("PRUNE");
@@ -210,7 +218,12 @@ describe("classifyUrl", () => {
           current: { clicks: 2, impressions: 300 },
           previous: { clicks: 50, impressions: 4_000 },
         },
-        ga4: { available: "unverified", sessions: 0, engagedSessions: 0, keyEvents: 0 },
+        ga4: {
+          available: "unverified",
+          sessions: 0,
+          engagedSessions: 0,
+          keyEvents: 0,
+        },
       }),
     );
     expect(unverified.verdict).toBe("INVESTIGATE");
@@ -224,7 +237,12 @@ describe("classifyUrl", () => {
           current: { clicks: 2, impressions: 300 },
           previous: { clicks: 50, impressions: 4_000 },
         },
-        ga4: { available: "verified", sessions: 1, engagedSessions: 0, keyEvents: 0 },
+        ga4: {
+          available: "verified",
+          sessions: 1,
+          engagedSessions: 0,
+          keyEvents: 0,
+        },
       }),
     );
     expect(young.verdict).toBe("INVESTIGATE");
@@ -237,7 +255,12 @@ describe("classifyUrl", () => {
           current: { clicks: 0, impressions: 10 },
           previous: { clicks: 0, impressions: 10 },
         },
-        ga4: { available: "verified", sessions: 3, engagedSessions: 2, keyEvents: 2 },
+        ga4: {
+          available: "verified",
+          sessions: 3,
+          engagedSessions: 2,
+          keyEvents: 2,
+        },
       }),
     );
     expect(converting.verdict).toBe("KEEP");

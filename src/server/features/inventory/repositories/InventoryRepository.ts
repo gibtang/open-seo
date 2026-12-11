@@ -36,10 +36,7 @@ async function chunkedSelectExisting(
       .where(
         and(
           eq(urlInventory.projectId, projectId),
-          inArray(
-            urlInventory.url,
-            urls.slice(i, i + CHUNK_SIZE),
-          ),
+          inArray(urlInventory.url, urls.slice(i, i + CHUNK_SIZE)),
         ),
       );
     for (const row of rows) existing.set(row.url, row);

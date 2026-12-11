@@ -106,7 +106,9 @@ export function Ga4ConnectionCard({ projectId }: { projectId: string }) {
   return (
     <div className="overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-sm">
       <div className="flex items-start justify-between gap-4 p-5 sm:p-6">
-        <h2 className="text-base font-semibold leading-tight">Google Analytics 4</h2>
+        <h2 className="text-base font-semibold leading-tight">
+          Google Analytics 4
+        </h2>
         {status ? <StatusPill status={status} /> : null}
       </div>
       <div className="border-t border-base-300 p-5 sm:p-6">
@@ -199,8 +201,8 @@ export function Ga4ConnectionCard({ projectId }: { projectId: string }) {
               <div className="space-y-3">
                 <p className="text-sm text-base-content/70">
                   Pick the GA4 property for this site. Analytics supplies
-                  per-URL sessions, engagement, and conversions alongside
-                  Search Console.
+                  per-URL sessions, engagement, and conversions alongside Search
+                  Console.
                 </p>
                 <div className="max-h-64 space-y-1 overflow-y-auto">
                   {accounts.flatMap((account) =>
@@ -245,10 +247,10 @@ export function Ga4ConnectionCard({ projectId }: { projectId: string }) {
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    disabled={
-                      !selection || setPropertyMutation.isPending
+                    disabled={!selection || setPropertyMutation.isPending}
+                    onClick={() =>
+                      selection && setPropertyMutation.mutate(selection)
                     }
-                    onClick={() => selection && setPropertyMutation.mutate(selection)}
                   >
                     {setPropertyMutation.isPending ? "Connecting…" : "Connect"}
                   </button>

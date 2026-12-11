@@ -19,7 +19,9 @@ type TelegramCommand =
   | { name: "help"; args: string[] }
   | { name: "unknown"; args: string[] };
 
-export function parseTelegramCommand(text: string | undefined): TelegramCommand {
+export function parseTelegramCommand(
+  text: string | undefined,
+): TelegramCommand {
   const parts = (text ?? "").trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return { name: "help", args: [] };
   // Strip the optional @BotName suffix Telegram appends in groups.
@@ -40,7 +42,9 @@ export function parseTelegramCommand(text: string | undefined): TelegramCommand 
   }
 }
 
-export function parseReviewCadence(arg: string | undefined): PortfolioCadence | null {
+export function parseReviewCadence(
+  arg: string | undefined,
+): PortfolioCadence | null {
   if (!arg) return "manual";
   const normalized = arg.toLowerCase();
   return PORTFOLIO_CADENCES.find((cadence) => cadence === normalized) ?? null;
@@ -58,7 +62,11 @@ export function matchProject(
   projects: TelegramProjectRef[],
   query: string,
 ): TelegramProjectRef | null {
-  const needle = query.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const needle = query
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/$/, "");
   if (!needle) return null;
   return (
     projects.find(

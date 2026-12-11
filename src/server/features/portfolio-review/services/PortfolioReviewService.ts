@@ -59,30 +59,34 @@ export const PortfolioReviewService = {
 
     try {
       const generateVerdicts = cadenceGeneratesVerdicts(input.cadence);
-      if (!generateVerdicts) {
-        // Monthly data-collection review: refresh the inventory and record
-        // source availability without writing verdicts.
-        const lifecycle = await LifecycleService.generate({
-          projectId: input.projectId,
-          organizationId: input.organizationId,
-          runId: run.id,
-        });
-        payload.evaluatedUrls = lifecycle.evaluated;
-        payload.sources = lifecycle.sources;
-        payload.verdictCounts = {};
-        payload.insertedRecommendations = 0;
-        payload.note =
-          "Monthly cadence collects data only; verdicts run on quarterly+ reviews.";
-      } else {
-        const lifecycle = await LifecycleService.generate({
-          projectId: input.projectId,
-          organizationId: input.organizationId,
-          runId: run.id,
-        });
-        payload.evaluatedUrls = lifecycle.evaluated;
+      // Every run also collects the 365-day GA4 window the monthly audit
+      // calls for; it lands in the payload and is marked unverified when GA4
+      // can't serve it (disconnected or short retention).
+      const lifecycle = await LifecycleService.generate({
+        projectId: input.projectId,
+        organizationId: input.organizationId,
+        runId: run.id,
+        collectOnly: !generateVerdicts,
+        includeAnnualWindow: true,
+      });
+      payload.evaluatedUrls = lifecycle.evaluated;
+      payload.sources = lifecycle.sources;
+      payload.ga4Annual = {
+        available: lifecycle.ga4Annual?.available ?? false,
+        detail: lifecycle.ga4Annual?.detail ?? null,
+        urlCount: lifecycle.ga4Annual?.urlCount ?? 0,
+        rows: lifecycle.ga4Annual?.rows ?? [],
+      };
+      if (generateVerdicts) {
         payload.verdictCounts = lifecycle.verdictCounts;
         payload.insertedRecommendations = lifecycle.insertedRecommendations;
-        payload.sources = lifecycle.sources;
+      } else {
+        // Monthly data-collection review: classify but write NOTHING — no
+        // recommendation rows until the quarterly+ review.
+        payload.verdictCounts = lifecycle.verdictCounts;
+        payload.insertedRecommendations = 0;
+        payload.note =
+          "Monthly cadence collects data only (collectOnly); verdicts and recommendations run on quarterly+ reviews.";
       }
     } catch (error) {
       failure = error;
@@ -114,7 +118,12 @@ export const PortfolioReviewService = {
     organizationId: string;
     nowIso: string;
   }): Promise<void> {
-    for (const cadence of ["monthly", "quarterly", "half_yearly", "annually"] as const) {
+    for (const cadence of [
+      "monthly",
+      "quarterly",
+      "half_yearly",
+      "annually",
+    ] as const) {
       const existing = await PortfolioReviewRepository.getSchedule(
         input.projectId,
         cadence,

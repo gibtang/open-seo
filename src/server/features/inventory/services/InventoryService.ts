@@ -1,7 +1,5 @@
 import { AuditRepository } from "@/server/features/audit/repositories/AuditRepository";
-import {
-  getPagesForAudit,
-} from "@/server/features/audit/repositories/auditPageQueries";
+import { getPagesForAudit } from "@/server/features/audit/repositories/auditPageQueries";
 import {
   InventoryRepository,
   type InventoryRow,
@@ -88,9 +86,9 @@ export const InventoryService = {
 
   /** Inventory rows plus the duplicate-URL companions per row (from the same
    *  audit crawl), ready for verdict generation. */
-  async listWithDuplicates(projectId: string): Promise<
-    Array<InventoryRow & { duplicateUrls: string[] }>
-  > {
+  async listWithDuplicates(
+    projectId: string,
+  ): Promise<Array<InventoryRow & { duplicateUrls: string[] }>> {
     const rows = await InventoryRepository.listForProject(projectId);
     if (rows.length === 0) return [];
 

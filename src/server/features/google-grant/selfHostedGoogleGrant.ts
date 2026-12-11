@@ -180,7 +180,10 @@ function accessTokenExpiresAt(tokens: GoogleTokenResponse) {
   return new Date(Date.now() + (tokens.expires_in ?? 3600) * 1_000);
 }
 
-function storedScope(tokens: GoogleTokenResponse, descriptor: GoogleGrantDescriptor) {
+function storedScope(
+  tokens: GoogleTokenResponse,
+  descriptor: GoogleGrantDescriptor,
+) {
   return tokens.scope
     ? tokens.scope.trim().split(/\s+/).join(",")
     : descriptor.scopes.join(",");
@@ -208,7 +211,10 @@ async function upsertGrant(input: {
     ctx.options.account?.encryptOAuthTokens
       ? symmetricEncrypt({ key: ctx.secretConfig, data: value })
       : value;
-  const googleAccountId = getGoogleAccountId(input.tokens, descriptor.displayName);
+  const googleAccountId = getGoogleAccountId(
+    input.tokens,
+    descriptor.displayName,
+  );
 
   const existing = await db
     .select({ id: account.id, refreshToken: account.refreshToken })

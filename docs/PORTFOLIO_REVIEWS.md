@@ -56,7 +56,8 @@ each scheduled review is driven per the portfolio issue):
 1. Create a bot with @BotFather → `TELEGRAM_BOT_TOKEN`.
 2. Choose a long random `TELEGRAM_WEBHOOK_SECRET`.
 3. Set `TELEGRAM_ORGANIZATION_ID` (the OpenSEO organization whose projects the
-   bot may see) and optionally `TELEGRAM_ALLOWED_CHAT_IDS`.
+   bot may see) and `TELEGRAM_ALLOWED_CHAT_IDS` (**required** — the webhook
+   fails closed without an allowlist, because commands read organization data).
 4. Register the webhook:
 
 ```

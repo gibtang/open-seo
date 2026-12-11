@@ -153,11 +153,7 @@ export function buildGa4ReportRequest(
     endDate,
     dimensions: [...dimensions],
     metrics: [...metrics],
-    limit: clamp(
-      input.rowLimit ?? GA4_DEFAULT_ROW_LIMIT,
-      1,
-      GA4_MAX_ROW_LIMIT,
-    ),
+    limit: clamp(input.rowLimit ?? GA4_DEFAULT_ROW_LIMIT, 1, GA4_MAX_ROW_LIMIT),
   };
   if (input.dimensionValues && input.dimensionValues.length > 0) {
     request.dimensionFilter = {
