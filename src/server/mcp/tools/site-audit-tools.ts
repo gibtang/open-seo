@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AuditRepository } from "@/server/features/audit/repositories/AuditRepository";
+import { getPagesForAudit } from "@/server/features/audit/repositories/auditPageQueries";
 import { AuditService } from "@/server/features/audit/services/AuditService";
 import { AppError } from "@/server/lib/errors";
 import { captureServerEvent } from "@/server/lib/posthog";
@@ -363,7 +364,7 @@ export const getAuditPagesTool = {
   },
   handler: withMcpProjectAuth(async (args: PagesArgs, context) => {
     const audit = await resolveAudit(args.projectId, args.auditId);
-    const allPages = await AuditRepository.getPagesForAudit(audit.id);
+    const allPages = await getPagesForAudit(audit.id);
 
     const filtered = allPages.filter(
       (page) =>
