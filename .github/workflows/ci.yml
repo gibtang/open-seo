@@ -12,7 +12,8 @@ concurrency:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, mac]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
 
     steps:
       - name: Checkout
@@ -54,7 +55,8 @@ jobs:
         run: pnpm --dir web run build
 
   docker-build:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, mac]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
 
     steps:
       - name: Checkout
