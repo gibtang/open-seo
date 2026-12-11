@@ -75,9 +75,7 @@ describe("toGa4NamedRows", () => {
 
   it("keys rows by dimension/metric name instead of column order", () => {
     const response: Ga4RunReportResponse = {
-      rows: [
-        { dimensions: ["/guide"], metrics: [10, 15, 8, 0.8, 2] },
-      ],
+      rows: [{ dimensions: ["/guide"], metrics: [10, 15, 8, 0.8, 2] }],
       rowCount: 1,
       nextPageOffset: null,
     };
@@ -129,6 +127,11 @@ describe("buildRunReportBody", () => {
       dimensions: ["pagePath"],
       metrics: ["sessions"],
       dimensionFilter: { operator: "in", dimension: "pagePath", values: ["/a"] },
+      dimensionFilter: {
+        operator: "in",
+        dimension: "pagePath",
+        values: ["/a"],
+      },
     });
     expect(body.dimensionFilter).toEqual({
       filter: { fieldName: "pagePath", inList: { values: ["/a"] } },

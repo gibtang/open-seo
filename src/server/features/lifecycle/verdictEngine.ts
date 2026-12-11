@@ -136,12 +136,19 @@ export function classifyDecay(
   previous: LifecycleGscWindow | null,
 ): { status: DecayStatus; ratio: number | null } {
   if (!previous) return { status: "insufficient", ratio: null };
-  const ratio =
-    previous.clicks > 0 ? current.clicks / previous.clicks : null;
-  if (previous.clicks >= STRONG_DECAY_PREVIOUS_CLICKS && ratio !== null && ratio <= STRONG_DECAY_RATIO) {
+  const ratio = previous.clicks > 0 ? current.clicks / previous.clicks : null;
+  if (
+    previous.clicks >= STRONG_DECAY_PREVIOUS_CLICKS &&
+    ratio !== null &&
+    ratio <= STRONG_DECAY_RATIO
+  ) {
     return { status: "collapsed", ratio };
   }
-  if (previous.clicks >= MODERATE_DECAY_PREVIOUS_CLICKS && ratio !== null && ratio <= MODERATE_DECAY_RATIO) {
+  if (
+    previous.clicks >= MODERATE_DECAY_PREVIOUS_CLICKS &&
+    ratio !== null &&
+    ratio <= MODERATE_DECAY_RATIO
+  ) {
     return { status: "decaying", ratio };
   }
   if (ratio === null) return { status: "stable", ratio };
@@ -164,7 +171,12 @@ export function detectCannibalisation(
 ): Map<string, LifecycleUrlFacts["gsc"]["cannibalisation"]> {
   const byQuery = new Map<
     string,
-    Array<{ page: string; clicks: number; impressions: number; position: number }>
+    Array<{
+      page: string;
+      clicks: number;
+      impressions: number;
+      position: number;
+    }>
   >();
   for (const row of rows) {
     if (row.impressions < CANNIBALISATION_MIN_IMPRESSIONS) continue;
@@ -178,10 +190,7 @@ export function detectCannibalisation(
     byQuery.set(row.query, list);
   }
 
-  const out = new Map<
-    string,
-    LifecycleUrlFacts["gsc"]["cannibalisation"]
-  >();
+  const out = new Map<string, LifecycleUrlFacts["gsc"]["cannibalisation"]>();
   for (const [query, pages] of byQuery) {
     if (pages.length < 2) continue;
     const winner = [...pages].toSorted(
@@ -254,6 +263,7 @@ function crawlFaultVerdict(
 export function classifyUrl(
   facts: LifecycleUrlFacts,
 ): LifecycleVerdictResult {
+export function classifyUrl(facts: LifecycleUrlFacts): LifecycleVerdictResult {
   const signals: LifecycleVerdictSignal[] = [];
   const availability = {
     crawl: facts.audit.available,
@@ -347,7 +357,8 @@ export function classifyUrl(
   if (decay.status === "collapsed" && facts.ga4.available === "unverified") {
     signals.push({
       type: "insufficient_data",
-      detail: "GA4 is not connected — conversion impact of pruning is unverified.",
+      detail:
+        "GA4 is not connected — conversion impact of pruning is unverified.",
     });
     return finish("INVESTIGATE");
   }
@@ -366,7 +377,8 @@ export function classifyUrl(
 
   // --- UPDATE: worth improving ------------------------------------------
   const thin =
-    facts.audit.wordCount !== null && facts.audit.wordCount < THIN_CONTENT_WORDS;
+    facts.audit.wordCount !== null &&
+    facts.audit.wordCount < THIN_CONTENT_WORDS;
   const ranksButBuried =
     facts.gsc.available === "verified" &&
     facts.gsc.current.impressions > 0 &&

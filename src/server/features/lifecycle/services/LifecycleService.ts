@@ -2,24 +2,29 @@ import {
   Ga4NotConnectedError,
   Ga4Service,
 } from "@/server/features/ga4/services/Ga4Service";
+
 import { GA4_URL_METRIC_SET } from "@/server/features/ga4/ga4Report";
 import {
   GscNotConnectedError,
   GscService,
 } from "@/server/features/gsc/services/GscService";
 import { InventoryService } from "@/server/features/inventory/services/InventoryService";
-import type { InventoryRow } from "@/server/features/inventory/repositories/InventoryRepository";
 import {
   LifecycleRecommendationRepository,
   type LifecycleRecommendationRow,
 } from "@/server/features/lifecycle/repositories/LifecycleRecommendationRepository";
+import { collectGa4AnnualWindow } from "@/server/features/lifecycle/services/ga4AnnualWindow";
+import {
+  buildFacts,
+  sumGa4Rows,
+  type LifecycleGenerationResult,
+  type LifecycleSourceStatus,
+} from "@/server/features/lifecycle/services/lifecycleFacts";
 import {
   classifyUrl,
   detectCannibalisation,
   type LifecycleUrlFacts,
-  type LifecycleVerdictResult,
 } from "@/server/features/lifecycle/verdictEngine";
-import type { LifecycleDataAvailability } from "@/shared/lifecycle";
 
 // The two trailing/previous GSC+GA4 windows the lifecycle rules compare
 // (issue #2: 90-day windows; the previous window gives decay its baseline).
@@ -61,30 +66,21 @@ function isoEnd(lagDays: number): string {
   return end.toISOString().slice(0, 10);
 }
 
-function ageDaysSince(dateIso: string | null): number | null {
-  if (!dateIso) return null;
-  const parsed = Date.parse(dateIso);
-  if (Number.isNaN(parsed)) return null;
-  return Math.max(0, Math.floor((Date.now() - parsed) / 86_400_000));
-}
-
-function pathOf(url: string): string | null {
-  try {
-    return new URL(url).pathname;
-  } catch {
-    return null;
-  }
-}
-
 export const LifecycleService = {
   /** Generate per-URL lifecycle verdicts from inventory + GSC + GA4, writing
    *  open recommendations for every non-KEEP verdict (idempotent on the
-   *  pending unique index). Purely advisory: nothing destructive runs here or
-   *  anywhere else in the app. */
+   *  pending unique index) unless `collectOnly` is set. Purely advisory:
+   *  nothing destructive runs here or anywhere else in the app.
+   *  `includeAnnualWindow` additionally collects the 365-day GA4 per-URL
+   *  window the monthly portfolio audit calls for (issue #2); when GA4 is
+   *  disconnected or the property's retention is shorter, the window is
+   *  reported `unverified` — never zero. */
   async generate(input: {
     projectId: string;
     organizationId: string;
     runId?: string | null;
+    collectOnly?: boolean;
+    includeAnnualWindow?: boolean;
   }): Promise<LifecycleGenerationResult> {
     // --- crawl / inventory -------------------------------------------------
     const sync = await InventoryService.syncFromLatestAudit({
@@ -107,7 +103,17 @@ export const LifecycleService = {
         evaluated: 0,
         verdictCounts: {},
         insertedRecommendations: 0,
-        sources: { crawl: crawlStatus, gsc: { available: false, detail: null }, ga4: { available: false, detail: null } },
+        sources: {
+          crawl: crawlStatus,
+          gsc: { available: false, detail: null },
+          ga4: { available: false, detail: null },
+        },
+        ga4Annual: input.includeAnnualWindow
+          ? await collectGa4AnnualWindow({
+              projectId: input.projectId,
+              ga4Available: false,
+            })
+          : null,
         verdicts: [],
       };
     }
@@ -170,31 +176,36 @@ export const LifecycleService = {
         : "Search Console query failed — GSC data unverified.";
     }
 
-    const currentByUrl = new Map<string, { clicks: number; impressions: number }>();
+    const currentByUrl = new Map<
+      string,
+      { clicks: number; impressions: number }
+    >();
     for (const row of gscCurrentUrlRows) {
       const page = row.keys?.[0];
       if (!page) continue;
       currentByUrl.set(page, {
         clicks: (currentByUrl.get(page)?.clicks ?? 0) + row.clicks,
-        impressions: (currentByUrl.get(page)?.impressions ?? 0) + row.impressions,
+        impressions:
+          (currentByUrl.get(page)?.impressions ?? 0) + row.impressions,
       });
     }
-    const previousByUrl = new Map<string, { clicks: number; impressions: number }>();
+    const previousByUrl = new Map<
+      string,
+      { clicks: number; impressions: number }
+    >();
     for (const row of gscPreviousUrlRows) {
       const page = row.keys?.[0];
       if (!page) continue;
       previousByUrl.set(page, {
         clicks: (previousByUrl.get(page)?.clicks ?? 0) + row.clicks,
-        impressions: (previousByUrl.get(page)?.impressions ?? 0) + row.impressions,
+        impressions:
+          (previousByUrl.get(page)?.impressions ?? 0) + row.impressions,
       });
     }
 
     // Per-URL query rows (top queries each page ranks for) and the
     // cannibalisation scan keyed by ABSOLUTE URL (GSC page rows are absolute).
-    const queriesByUrl = new Map<
-      string,
-      LifecycleUrlFacts["gsc"]["queries"]
-    >();
+    const queriesByUrl = new Map<string, LifecycleUrlFacts["gsc"]["queries"]>();
     for (const row of gscQueryPageRows) {
       const query = row.keys?.[0];
       const page = row.keys?.[1];
@@ -211,18 +222,28 @@ export const LifecycleService = {
       queriesByUrl.set(page, list);
     }
     const cannibalisationByUrl = detectCannibalisation(
-      gscQueryPageRows.map((row) => ({
-        query: row.keys?.[0] ?? "",
-        page: row.keys?.[1] ?? "",
-        clicks: row.clicks,
-        impressions: row.impressions,
-        position: row.position,
-      })).filter((row) => row.query !== "" && row.page !== ""),
+      gscQueryPageRows
+        .map((row) => ({
+          query: row.keys?.[0] ?? "",
+          page: row.keys?.[1] ?? "",
+          clicks: row.clicks,
+          impressions: row.impressions,
+          position: row.position,
+        }))
+        .filter((row) => row.query !== "" && row.page !== ""),
     );
 
     // --- GA4 metrics -------------------------------------------------------
     const ga4Status: LifecycleSourceStatus = { available: true, detail: null };
-    let ga4ByPath = new Map<string, { sessions: number; screenPageViews: number; engagedSessions: number; keyEvents: number }>();
+    let ga4ByPath = new Map<
+      string,
+      {
+        sessions: number;
+        screenPageViews: number;
+        engagedSessions: number;
+        keyEvents: number;
+      }
+    >();
     try {
       const current = await Ga4Service.getReport({
         projectId: input.projectId,
@@ -241,9 +262,17 @@ export const LifecycleService = {
           : "Google Analytics query failed — GA4 data unverified.";
     }
 
+    // --- GA4 annual (365-day) window (optional collection) -----------------
+    const ga4Annual = input.includeAnnualWindow
+      ? await collectGa4AnnualWindow({
+          projectId: input.projectId,
+          ga4Available: ga4Status.available,
+        })
+      : null;
+
     // --- Verdicts ----------------------------------------------------------
     const verdictCounts: Record<string, number> = {};
-    const verdicts: LifecycleVerdictResult[] = [];
+    const verdicts: LifecycleGenerationResult["verdicts"] = [];
     let inserted = 0;
 
     for (const row of inventory) {
@@ -261,26 +290,28 @@ export const LifecycleService = {
       verdicts.push(result);
       verdictCounts[result.verdict] = (verdictCounts[result.verdict] ?? 0) + 1;
 
-      if (result.verdict !== "KEEP") {
-        const insertedRow = await LifecycleRecommendationRepository.insertPending({
-          projectId: input.projectId,
-          organizationId: input.organizationId,
-          url: row.url,
-          verdict: result.verdict,
-          requiresApproval: result.requiresApproval,
-          destructiveAction: result.destructiveAction,
-          proposedAction: result.proposedAction,
-          signals: {
-            signals: result.signals,
-            dataAvailability: result.dataAvailability,
-            gsc: {
-              current: facts.gsc.current,
-              previous: facts.gsc.previous,
+      if (result.verdict !== "KEEP" && !input.collectOnly) {
+        const insertedRow =
+          await LifecycleRecommendationRepository.insertPending({
+            projectId: input.projectId,
+            organizationId: input.organizationId,
+            url: row.url,
+            verdict: result.verdict,
+            requiresApproval: result.requiresApproval,
+            destructiveAction: result.destructiveAction,
+            proposedAction: result.proposedAction,
+            signals: {
+              signals: result.signals,
+              dataAvailability: result.dataAvailability,
+              gsc: {
+                current: facts.gsc.current,
+                previous: facts.gsc.previous,
+              },
+              ga4:
+                facts.ga4.available === "verified" ? facts.ga4 : "unverified",
             },
-            ga4: facts.ga4.available === "verified" ? facts.ga4 : "unverified",
-          },
-          runId: input.runId ?? null,
-        });
+            runId: input.runId ?? null,
+          });
         if (insertedRow) inserted += 1;
       }
     }
@@ -294,6 +325,7 @@ export const LifecycleService = {
         gsc: gscStatus,
         ga4: ga4Status,
       },
+      ga4Annual,
       verdicts,
     };
   },
