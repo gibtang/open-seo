@@ -59,6 +59,7 @@ export async function crawlPage(
   url: string,
   crawlDepth: number | null,
   inSitemap: boolean,
+  sitemapLastmod: string | null = null,
 ): Promise<CrawledPageResult> {
   const startTime = Date.now();
 
@@ -99,6 +100,7 @@ export async function crawlPage(
         headerCanonicalUrl,
         crawlDepth,
         inSitemap,
+        sitemapLastmod,
       });
     }
 
@@ -125,6 +127,7 @@ export async function crawlPage(
         headerCanonicalUrl,
         crawlDepth,
         inSitemap,
+        sitemapLastmod,
       });
     }
 
@@ -179,6 +182,9 @@ export async function crawlPage(
       images: analysis.images,
       links: analysis.links,
       hasStructuredData: analysis.hasStructuredData,
+      publishedAt: analysis.publishedAt,
+      lastModifiedAt: analysis.lastModifiedAt,
+      sitemapLastmod,
       hreflangTags: analysis.hreflangTags,
       isIndexable,
       responseTimeMs,
@@ -198,6 +204,7 @@ export async function crawlPage(
       headerCanonicalUrl: null,
       crawlDepth,
       inSitemap,
+      sitemapLastmod,
     });
   }
 }
@@ -244,6 +251,7 @@ function emptyPageResult(input: {
   headerCanonicalUrl: string | null;
   crawlDepth: number | null;
   inSitemap: boolean;
+  sitemapLastmod: string | null;
 }): CrawledPageResult {
   return {
     id: crypto.randomUUID(),
@@ -275,6 +283,9 @@ function emptyPageResult(input: {
     images: [],
     links: [],
     hasStructuredData: false,
+    publishedAt: null,
+    lastModifiedAt: null,
+    sitemapLastmod: input.sitemapLastmod,
     hreflangTags: [],
     isIndexable: false,
     responseTimeMs: input.responseTimeMs,
