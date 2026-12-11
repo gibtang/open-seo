@@ -11,8 +11,7 @@ import type {
 } from "@/shared/portfolio-review";
 import { defaultDueAt } from "@/shared/portfolio-review";
 
-type PortfolioReviewSchedule =
-  typeof portfolioReviewSchedules.$inferSelect;
+type PortfolioReviewSchedule = typeof portfolioReviewSchedules.$inferSelect;
 type PortfolioReviewRun = typeof portfolioReviewRuns.$inferSelect;
 
 async function listSchedulesForProject(
@@ -100,10 +99,7 @@ async function dueSchedules(
       projectDomain: projects.domain,
     })
     .from(portfolioReviewSchedules)
-    .innerJoin(
-      projects,
-      eq(projects.id, portfolioReviewSchedules.projectId),
-    )
+    .innerJoin(projects, eq(projects.id, portfolioReviewSchedules.projectId))
     .where(
       and(
         eq(portfolioReviewSchedules.enabled, true),
@@ -130,7 +126,9 @@ async function projectsMissingSchedules(): Promise<
       portfolioReviewSchedules,
       eq(portfolioReviewSchedules.projectId, projects.id),
     )
-    .where(and(isNull(projects.archivedAt), isNull(portfolioReviewSchedules.id)));
+    .where(
+      and(isNull(projects.archivedAt), isNull(portfolioReviewSchedules.id)),
+    );
   // One row per project (projects can't lose the join twice); dedupe anyway.
   const seen = new Set<string>();
   const out: Array<{ id: string; organizationId: string }> = [];
@@ -203,10 +201,7 @@ async function completeRun(input: {
       completedAt,
       payloadJson: JSON.stringify(input.payload ?? {}),
       errorJson: input.error === null ? null : JSON.stringify(input.error),
-      errorMessage:
-        input.error === null
-          ? null
-          : errorToMessage(input.error),
+      errorMessage: input.error === null ? null : errorToMessage(input.error),
     })
     .where(eq(portfolioReviewRuns.id, input.id));
 }

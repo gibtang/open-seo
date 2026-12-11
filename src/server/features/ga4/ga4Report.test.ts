@@ -126,7 +126,6 @@ describe("buildRunReportBody", () => {
       endDate: "2026-12-10",
       dimensions: ["pagePath"],
       metrics: ["sessions"],
-      dimensionFilter: { operator: "in", dimension: "pagePath", values: ["/a"] },
       dimensionFilter: {
         operator: "in",
         dimension: "pagePath",

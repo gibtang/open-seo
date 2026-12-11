@@ -260,9 +260,6 @@ function crawlFaultVerdict(
 /** The one decision function. Order matters: crawl faults and canonical
  *  questions come first, destructive candidates next, then improvement and
  *  keep paths. Every branch records its evidence. */
-export function classifyUrl(
-  facts: LifecycleUrlFacts,
-): LifecycleVerdictResult {
 export function classifyUrl(facts: LifecycleUrlFacts): LifecycleVerdictResult {
   const signals: LifecycleVerdictSignal[] = [];
   const availability = {
