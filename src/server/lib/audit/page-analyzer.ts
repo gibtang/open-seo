@@ -98,7 +98,11 @@ export function analyzeHtml(
 
   // --- Structured data (JSON-LD) ---
   let hasStructuredData = false;
-  $('script[type="application/ld+json"]').each(() => {
+  const jsonLdDates: {
+    publishedAt: string | null;
+    lastModifiedAt: string | null;
+  } = { publishedAt: null, lastModifiedAt: null };
+  $('script[type="application/ld+json"]').each((_, el) => {
     hasStructuredData = true;
     if (jsonLdDates.publishedAt && jsonLdDates.lastModifiedAt) return;
     const content = $(el).text();
@@ -109,6 +113,26 @@ export function analyzeHtml(
       // Malformed JSON-LD is common; other tags/sources still apply.
     }
   });
+
+  // --- Publish/lastmod dates (JSON-LD wins over article meta) ---
+  const metaPublished =
+    $(
+      'meta[property="article:published_time"], meta[name="article:published_time"], meta[name="date"], meta[itemprop="datePublished"]',
+    )
+      .first()
+      .attr("content") ?? null;
+  const metaModified =
+    $(
+      'meta[property="article:modified_time"], meta[name="article:modified_time"], meta[itemprop="dateModified"]',
+    )
+      .first()
+      .attr("content") ?? null;
+  const publishedAt = normalizeIsoDate(
+    jsonLdDates.publishedAt ?? metaPublished,
+  );
+  const lastModifiedAt = normalizeIsoDate(
+    jsonLdDates.lastModifiedAt ?? metaModified,
+  );
 
   const hreflangTags: string[] = [];
   $('link[rel="alternate"][hreflang]').each((_, el) => {
@@ -139,4 +163,46 @@ export function analyzeHtml(
     lastModifiedAt,
     hreflangTags,
   };
+}
+
+/** Walk a JSON-LD document (object, array, or @graph) collecting the first
+ *  datePublished/dateModified it declares. Only Article-ish objects carry
+ *  these; the walker tolerates unknown node shapes. */
+function collectJsonLdDates(
+  node: unknown,
+  into: { publishedAt: string | null; lastModifiedAt: string | null },
+): void {
+  if (into.publishedAt && into.lastModifiedAt) return;
+  if (Array.isArray(node)) {
+    for (const child of node) collectJsonLdDates(child, into);
+    return;
+  }
+  if (!node || typeof node !== "object") return;
+
+  if ("@graph" in node) collectJsonLdDates(node["@graph"], into);
+  if (
+    !into.publishedAt &&
+    "datePublished" in node &&
+    typeof node.datePublished === "string"
+  ) {
+    into.publishedAt = node.datePublished;
+  }
+  if (
+    !into.lastModifiedAt &&
+    "dateModified" in node &&
+    typeof node.dateModified === "string"
+  ) {
+    into.lastModifiedAt = node.dateModified;
+  }
+}
+
+/** Keep only values that parse as dates, normalized to ISO-8601 UTC. Null for
+ *  anything else so the inventory never stores an unparseable "date". */
+function normalizeIsoDate(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) return null;
+  return new Date(parsed).toISOString();
 }
