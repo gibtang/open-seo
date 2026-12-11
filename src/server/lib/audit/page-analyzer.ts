@@ -100,6 +100,14 @@ export function analyzeHtml(
   let hasStructuredData = false;
   $('script[type="application/ld+json"]').each(() => {
     hasStructuredData = true;
+    if (jsonLdDates.publishedAt && jsonLdDates.lastModifiedAt) return;
+    const content = $(el).text();
+    if (!content) return;
+    try {
+      collectJsonLdDates(JSON.parse(content), jsonLdDates);
+    } catch {
+      // Malformed JSON-LD is common; other tags/sources still apply.
+    }
   });
 
   const hreflangTags: string[] = [];
@@ -127,6 +135,8 @@ export function analyzeHtml(
     images,
     links,
     hasStructuredData,
+    publishedAt,
+    lastModifiedAt,
     hreflangTags,
   };
 }

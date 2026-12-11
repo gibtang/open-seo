@@ -194,6 +194,7 @@ async function runCrawlBatch(
     auditId: string;
     batchEntries: QueueEntry[];
     sitemapSet: Set<string>;
+    sitemapLastmods: Map<string, string>;
     visited: Set<string>;
     queued: Set<string>;
   },
@@ -203,13 +204,19 @@ async function runCrawlBatch(
     auditId,
     batchEntries,
     sitemapSet,
+    sitemapLastmods,
     visited,
     queued,
   } = input;
   return pgStep(step, `crawl-batch-${crawlBatchIndex}`, undefined, async () => {
     const pages = await Promise.all(
       batchEntries.map((entry) =>
-        crawlPage(entry.url, entry.depth, sitemapSet.has(entry.url)),
+        crawlPage(
+          entry.url,
+          entry.depth,
+          sitemapSet.has(entry.url),
+          sitemapLastmods.get(entry.url) ?? null,
+        ),
       ),
     );
 

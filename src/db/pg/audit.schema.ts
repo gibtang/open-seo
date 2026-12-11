@@ -105,6 +105,10 @@ export const auditPages = pgTable(
     inSitemap: boolean("in_sitemap").notNull().default(false),
     // SHA-256 of the visible body text, for duplicate-content grouping
     contentHash: text("content_hash"),
+    // Publish/lastmod enrichment for the URL inventory (see audit.schema.ts).
+    publishedAt: text("published_at"),
+    lastModifiedAt: text("last_modified_at"),
+    sitemapLastmod: text("sitemap_lastmod"),
     // How the fetch resolved: ok | blocked (WAF/bot challenge) | error
     fetchClass: text("fetch_class", { enum: ["ok", "blocked", "error"] })
       .notNull()
