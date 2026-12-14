@@ -1,20 +1,15 @@
 import { and, eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createClient } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
-import { drizzle as drizzlePg } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { lifecycleRecommendations, organization, projects } from "@/db/schema";
+import { isLiveSchemaDb } from "@/db/testSupport/liveSchemaDb";
 import { LifecycleRecommendationRepository } from "./LifecycleRecommendationRepository";
 
 // Backend selection: the same suite runs against
 // - SQLite (default, CI): the real drizzle migrations replayed in-memory, and
-// - Postgres (LIFECYCLE_PG_TEST_URL=postgres://…): a live server with the real
-//   drizzle-pg migrations applied.
+// - Postgres (LIFECYCLE_PG_TEST_URL=postgres://…): a live server, into which
+//   the setup creates a disposable database, applies the real drizzle-pg
+//   migrations, and tears the database down afterwards.
 // The provider flag below is load-bearing: production repositories import
 // their tables from "@/db/schema", whose runtime VALUES are the Postgres
 // schema objects when DATABASE_PROVIDER=postgres (see src/db/schema.ts) —
@@ -38,35 +33,24 @@ vi.mock("cloudflare:workers", () => ({
 //   live Postgres with the actual drizzle-pg migrations applied. CI has no
 //   Postgres service, so the Postgres leg runs wherever a server is
 //   available (e.g. local/self-hosting verification).
+// vi.mock is hoisted above the static imports, so the harness must be loaded
+// inside the factory (static import there would hit a TDZ reference).
 vi.mock("@/db", async () => {
-  const pgUrl = process.env.LIFECYCLE_PG_TEST_URL;
-  if (pgUrl) {
-    const sql = postgres(pgUrl, { max: 1, idle_timeout: 5 });
-    const testDb = drizzlePg(sql);
-    return {
-      db: testDb,
-      withPgClient: (run: (scoped: unknown) => Promise<unknown>) => run(testDb),
-    };
-  }
+  const { createLiveSchemaDb } = await import("@/db/testSupport/liveSchemaDb");
+  return createLiveSchemaDb();
+});
 
-  const migrationsDir = fileURLToPath(
-    new URL("../../../../../drizzle", import.meta.url),
-  );
-  const client = createClient({ url: ":memory:" });
-  for (const name of readdirSync(migrationsDir).toSorted()) {
-    if (!name.endsWith(".sql")) continue;
-    for (const part of readFileSync(join(migrationsDir, name), "utf8").split(
-      "--> statement-breakpoint",
-    )) {
-      const statement = part.trim();
-      if (statement) await client.execute(statement);
-    }
+// Drop the disposable Postgres database created by the mock factory above
+// (no-op on the SQLite leg). Loud failure on purpose: a leftover test database
+// must be visible, not silently leak.
+afterAll(async () => {
+  const mocked: unknown = await import("@/db");
+  if (!isLiveSchemaDb(mocked)) {
+    throw new Error(
+      'the "@/db" mock does not provide the live-schema harness namespace',
+    );
   }
-  const testDb = drizzle(client);
-  return {
-    db: testDb,
-    withPgClient: (run: (scoped: unknown) => Promise<unknown>) => run(testDb),
-  };
+  await mocked.__teardownTestDatabase?.();
 });
 
 let organizationId: string;
@@ -115,6 +99,19 @@ function insert(url: string, verdict: "MERGE" | "PRUNE" | "UPDATE") {
 }
 
 describe("LifecycleRecommendationRepository.insertPending (live schema)", () => {
+  it("applies the real migrations and arms the partial unique index", async () => {
+    const mocked: unknown = await import("@/db");
+    if (!isLiveSchemaDb(mocked)) {
+      throw new Error(
+        'the "@/db" mock does not provide the live-schema harness namespace',
+      );
+    }
+    expect(mocked.__partialIndexDdl).toContain(
+      "lifecycle_recommendations_open_unique_idx",
+    );
+    expect(mocked.__partialIndexDdl).toContain("pending_approval");
+  });
+
   it("inserts the first pending recommendation and stays idempotent on regeneration", async () => {
     const url = "https://example.com/merge-me";
     await expect(insert(url, "MERGE")).resolves.toBe(true);

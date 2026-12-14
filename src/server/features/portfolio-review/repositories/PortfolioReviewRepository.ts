@@ -192,6 +192,7 @@ async function completeRun(input: {
   status: "completed" | "failed";
   payload: unknown;
   error: unknown;
+  durationMs?: number;
 }): Promise<void> {
   const completedAt = new Date().toISOString();
   await db
@@ -199,11 +200,27 @@ async function completeRun(input: {
     .set({
       status: input.status,
       completedAt,
+      durationMs: input.durationMs ?? null,
       payloadJson: JSON.stringify(input.payload ?? {}),
-      errorJson: input.error === null ? null : JSON.stringify(input.error),
+      errorJson: input.error === null ? null : serializeError(input.error),
       errorMessage: input.error === null ? null : errorToMessage(input.error),
     })
     .where(eq(portfolioReviewRuns.id, input.id));
+}
+
+/** JSON.stringify(Error) is "{}" — message/stack/cause are non-enumerable.
+ *  The audit record needs the real error payload, so Error instances are
+ *  flattened explicitly; everything else serializes as-is. */
+function serializeError(error: unknown): string {
+  if (error instanceof Error) {
+    return JSON.stringify({
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      cause: error.cause,
+    });
+  }
+  return JSON.stringify(error);
 }
 
 async function listRuns(
