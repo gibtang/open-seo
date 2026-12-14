@@ -210,17 +210,37 @@ async function completeRun(input: {
 
 /** JSON.stringify(Error) is "{}" — message/stack/cause are non-enumerable.
  *  The audit record needs the real error payload, so Error instances are
- *  flattened explicitly; everything else serializes as-is. */
+ *  flattened explicitly (name/message/stack/cause preserved), the CAUSE CHAIN
+ *  is serialized recursively (a nested Error cause would otherwise stringify
+ *  as "{}"), and AggregateError's errors array is expanded. Everything else —
+ *  primitives, plain JSON-able payloads — serializes as-is. A seen-set keeps
+ *  pathological circular cause chains finite. */
 function serializeError(error: unknown): string {
-  if (error instanceof Error) {
-    return JSON.stringify({
+  return JSON.stringify(serializeErrorValue(error, new Set()));
+}
+
+function serializeErrorValue(error: unknown, seen: Set<object>): unknown {
+  if (!(error instanceof Error)) return error;
+  if (seen.has(error)) {
+    return {
       name: error.name,
       message: error.message,
-      stack: error.stack,
-      cause: error.cause,
-    });
+      note: "[Circular cause chain]",
+    };
   }
-  return JSON.stringify(error);
+  seen.add(error);
+  const out: Record<string, unknown> = {
+    name: error.name,
+    message: error.message,
+    stack: error.stack,
+  };
+  if (error.cause !== undefined) {
+    out.cause = serializeErrorValue(error.cause, seen);
+  }
+  if ("errors" in error && Array.isArray(error.errors)) {
+    out.errors = error.errors.map((nested) => serializeErrorValue(nested, seen));
+  }
+  return out;
 }
 
 async function listRuns(

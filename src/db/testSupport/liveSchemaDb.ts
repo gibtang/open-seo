@@ -36,6 +36,8 @@ export type LiveSchemaDb = {
   withPgClient: (run: (scoped: unknown) => Promise<unknown>) => Promise<unknown>;
   /** The partial unique index DDL captured after migrations (setup evidence). */
   __partialIndexDdl: string;
+  /** The disposable database's generated name ("" on the SQLite leg). */
+  __testDatabaseName: string;
   /** Drops the disposable Postgres database (no-op on the SQLite leg). */
   __teardownTestDatabase?: () => Promise<void>;
 };
@@ -47,6 +49,7 @@ export function isLiveSchemaDb(value: unknown): value is LiveSchemaDb {
     typeof value === "object" &&
     value !== null &&
     "__partialIndexDdl" in value &&
+    "__testDatabaseName" in value &&
     "__teardownTestDatabase" in value
   );
 }
@@ -72,41 +75,57 @@ export async function createLiveSchemaDb(): Promise<LiveSchemaDb> {
     const testUrl = new URL(pgUrl);
     testUrl.pathname = `/${testDbName}`;
     const sql = postgres(testUrl.toString(), { max: 1 });
-    const pgMigrationsDir = fileURLToPath(
-      new URL("../../../drizzle-pg", import.meta.url),
-    );
-    for (const name of readdirSync(pgMigrationsDir).toSorted()) {
-      if (!name.endsWith(".sql")) continue;
-      for (const statement of splitStatements(
-        readFileSync(join(pgMigrationsDir, name), "utf8"),
-      )) {
-        await sql.unsafe(statement);
-      }
-    }
-    // Setup self-check: the partial unique index the conflict clause relies on
-    // must exist exactly as migrated, before any assertion runs.
-    const [pgIndexRow] = await sql.unsafe(
-      "select indexdef from pg_indexes where indexname = 'lifecycle_recommendations_open_unique_idx'",
-    );
-    const pgIndexDdl = String(pgIndexRow?.indexdef ?? "");
-    if (!pgIndexDdl.includes("pending_approval")) {
+
+    const dropDatabase = async () => {
       await sql.end();
       await adminSql.unsafe(`drop database if exists "${testDbName}"`);
       await adminSql.end();
-      throw new Error(
-        `Postgres test setup failed: partial unique index missing after migration (${pgIndexDdl || "no row"})`,
+    };
+
+    let pgIndexDdl = "";
+    try {
+      // Test seam only (LIFECYCLE_PG_MIGRATIONS_DIR): lets the leak-guard test
+      // point the setup at a broken migrations directory. Production/test
+      // runs never set it and get the real drizzle-pg migrations.
+      const pgMigrationsDir =
+        process.env.LIFECYCLE_PG_MIGRATIONS_DIR ??
+        fileURLToPath(new URL("../../../drizzle-pg", import.meta.url));
+      for (const name of readdirSync(pgMigrationsDir).toSorted()) {
+        if (!name.endsWith(".sql")) continue;
+        for (const statement of splitStatements(
+          readFileSync(join(pgMigrationsDir, name), "utf8"),
+        )) {
+          await sql.unsafe(statement);
+        }
+      }
+      // Setup self-check: the partial unique index the conflict clause relies
+      // on must exist exactly as migrated, before any assertion runs.
+      const [pgIndexRow] = await sql.unsafe(
+        "select indexdef from pg_indexes where indexname = 'lifecycle_recommendations_open_unique_idx'",
       );
+      pgIndexDdl = String(pgIndexRow?.indexdef ?? "");
+      if (!pgIndexDdl.includes("pending_approval")) {
+        throw new Error(
+          `Postgres test setup failed: partial unique index missing after migration (${pgIndexDdl || "no row"})`,
+        );
+      }
+    } catch (setupError) {
+      // The disposable database must not outlive a failed setup — drop it
+      // immediately and surface the original failure, tagged with the name so
+      // leak-guard tests can prove the exact database is gone.
+      await dropDatabase();
+      const failure =
+        setupError instanceof Error ? setupError : new Error(String(setupError));
+      throw Object.assign(failure, { testDatabaseName: testDbName });
     }
+
     const testDb = drizzlePg(sql);
     return {
       db: testDb,
       withPgClient: (run) => run(testDb),
       __partialIndexDdl: pgIndexDdl,
-      __teardownTestDatabase: async () => {
-        await sql.end();
-        await adminSql.unsafe(`drop database if exists "${testDbName}"`);
-        await adminSql.end();
-      },
+      __testDatabaseName: testDbName,
+      __teardownTestDatabase: dropDatabase,
     };
   }
   const migrationsDir = fileURLToPath(
@@ -145,8 +164,10 @@ export async function createLiveSchemaDb(): Promise<LiveSchemaDb> {
     db: testDb,
     withPgClient: (run) => run(testDb),
     __partialIndexDdl: sqliteIndexSql,
-    // Explicit (undefined) so mocked-module consumers can guard on the key —
-    // vitest's mock proxy throws on access to a MISSING export key.
-    __teardownTestDatabase: undefined,
+    __testDatabaseName: "",
+    // SQLite never creates a disposable database, so teardown is a real
+    // no-op (present as a key — vitest's mock proxy throws on access to a
+    // MISSING export key — and callable like the Postgres one).
+    __teardownTestDatabase: async () => {},
   };
 }

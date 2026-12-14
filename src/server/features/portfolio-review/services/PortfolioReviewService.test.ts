@@ -240,6 +240,59 @@ describe("PortfolioReviewService.runForProject — run audit records (live schem
     expect(payload.verdictCounts).toBeUndefined();
   });
 
+  it("serializes NESTED Error causes recursively into the audit record", async () => {
+    // A nested Error cause previously hit JSON.stringify's "{}" trap twice:
+    // once for the top-level Error, once again for the nested cause.
+    const inner = new Error("inner migration blew up");
+    const outer = new Error("portfolio review crashed", { cause: inner });
+    generateMock.mockRejectedValueOnce(outer);
+
+    const run = await PortfolioReviewService.runForProject({
+      projectId,
+      organizationId,
+      cadence: "quarterly",
+      trigger: "cron",
+      triggeredBy: "system",
+    });
+
+    expect(run.status).toBe("failed");
+    expect(run.errorMessage).toBe("portfolio review crashed");
+    const row = await runRow(run.id);
+    const storedError = storedRecord(row?.errorJson, "error");
+    expect(storedError.message).toBe("portfolio review crashed");
+    const nestedCause: unknown = storedError.cause;
+    expect(nestedCause).toMatchObject({
+      name: "Error",
+      message: "inner migration blew up",
+    });
+    expect(
+      typeof nestedCause === "object" &&
+        nestedCause !== null &&
+        "stack" in nestedCause,
+    ).toBe(true);
+
+    // A pathological circular cause chain must not hang or throw…
+    const circular = new Error("circular");
+    Object.assign(circular, { cause: circular });
+    generateMock.mockRejectedValueOnce(circular);
+    const circularRun = await PortfolioReviewService.runForProject({
+      projectId,
+      organizationId,
+      cadence: "quarterly",
+      trigger: "cron",
+      triggeredBy: "system",
+    });
+    expect(circularRun.status).toBe("failed");
+    // …and the audit row still records the failure with a marked cycle.
+    const circularRow = await runRow(circularRun.id);
+    const circularError = storedRecord(circularRow?.errorJson, "error");
+    expect(circularError.message).toBe("circular");
+    expect(circularError.cause).toMatchObject({
+      message: "circular",
+      note: "[Circular cause chain]",
+    });
+  });
+
   it("records a running row the moment the run starts, before completion", async () => {
     const { promise: generate, resolve: resolveGenerate } =
       deferred<LifecycleGenerationResult>();
