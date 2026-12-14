@@ -212,35 +212,60 @@ async function completeRun(input: {
  *  The audit record needs the real error payload, so Error instances are
  *  flattened explicitly (name/message/stack/cause preserved), the CAUSE CHAIN
  *  is serialized recursively (a nested Error cause would otherwise stringify
- *  as "{}"), and AggregateError's errors array is expanded. Everything else —
- *  primitives, plain JSON-able payloads — serializes as-is. A seen-set keeps
- *  pathological circular cause chains finite. */
+ *  as "{}"), and AggregateError's errors array is expanded.
+ *
+ *  Cycles are tracked with the ACTIVE RECURSION STACK, not a global seen set:
+ *  a cause may safely appear twice as SIBLINGS (e.g. the same Error twice in
+ *  AggregateError.errors — a DAG, serialized in full) while a value that
+ *  contains ITSELF is marked "[Circular]" instead of letting JSON.stringify
+ *  throw and lose the whole audit record. */
 function serializeError(error: unknown): string {
   return JSON.stringify(serializeErrorValue(error, new Set()));
 }
 
-function serializeErrorValue(error: unknown, seen: Set<object>): unknown {
-  if (!(error instanceof Error)) return error;
-  if (seen.has(error)) {
-    return {
+function serializeErrorValue(error: unknown, stack: Set<object>): unknown {
+  if (error instanceof Error) {
+    if (stack.has(error)) {
+      return {
+        name: error.name,
+        message: error.message,
+        note: "[Circular cause chain]",
+      };
+    }
+    stack.add(error);
+    const out: Record<string, unknown> = {
       name: error.name,
       message: error.message,
-      note: "[Circular cause chain]",
+      stack: error.stack,
     };
+    if (error.cause !== undefined) {
+      out.cause = serializeErrorValue(error.cause, stack);
+    }
+    if ("errors" in error && Array.isArray(error.errors)) {
+      out.errors = error.errors.map((nested) =>
+        serializeErrorValue(nested, stack),
+      );
+    }
+    stack.delete(error);
+    return out;
   }
-  seen.add(error);
-  const out: Record<string, unknown> = {
-    name: error.name,
-    message: error.message,
-    stack: error.stack,
-  };
-  if (error.cause !== undefined) {
-    out.cause = serializeErrorValue(error.cause, seen);
-  }
-  if ("errors" in error && Array.isArray(error.errors)) {
-    out.errors = error.errors.map((nested) => serializeErrorValue(nested, seen));
-  }
-  return out;
+  if (error === null || typeof error !== "object") return error;
+  // Plain objects and arrays inside the chain: walk them so a CYCLE cannot
+  // make JSON.stringify throw (which would lose the entire audit record).
+  // Dates keep their JSON form; anything on the stack marks "[Circular]".
+  if (stack.has(error)) return "[Circular]";
+  if (error instanceof Date) return error;
+  stack.add(error);
+  const walked: unknown = Array.isArray(error)
+    ? error.map((item) => serializeErrorValue(item, stack))
+    : Object.fromEntries(
+        Object.entries(error).map(([key, value]) => [
+          key,
+          serializeErrorValue(value, stack),
+        ]),
+      );
+  stack.delete(error);
+  return walked;
 }
 
 async function listRuns(

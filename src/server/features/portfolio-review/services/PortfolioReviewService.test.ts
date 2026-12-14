@@ -293,6 +293,79 @@ describe("PortfolioReviewService.runForProject — run audit records (live schem
     });
   });
 
+  it("completes the audit record for a CYCLIC plain-object cause", async () => {
+    // A plain-object cause that contains itself used to make JSON.stringify
+    // THROW inside completeRun — the run row then never left 'running' and
+    // the audit record was lost entirely. It must instead complete with the
+    // cycle marked.
+    const cause: Record<string, unknown> = { detail: "retry loop" };
+    cause.self = cause;
+    generateMock.mockRejectedValueOnce(new Error("walk failed", { cause }));
+
+    const run = await PortfolioReviewService.runForProject({
+      projectId,
+      organizationId,
+      cadence: "quarterly",
+      trigger: "cron",
+      triggeredBy: "system",
+    });
+    expect(run.status).toBe("failed");
+    const row = await runRow(run.id);
+    expect(row?.status).toBe("failed");
+    expect(typeof row?.completedAt).toBe("string");
+    const nestedCause: unknown = storedRecord(row?.errorJson, "error").cause;
+    expect(nestedCause).toEqual({ detail: "retry loop", self: "[Circular]" });
+
+    // Same protection when the cyclic object IS the failure (non-Error).
+    generateMock.mockRejectedValueOnce(cause);
+    const direct = await PortfolioReviewService.runForProject({
+      projectId,
+      organizationId,
+      cadence: "quarterly",
+      trigger: "cron",
+      triggeredBy: "system",
+    });
+    expect(direct.status).toBe("failed");
+    const directRow = await runRow(direct.id);
+    expect(typeof directRow?.completedAt).toBe("string");
+    expect(storedRecord(directRow?.errorJson, "error")).toEqual({
+      detail: "retry loop",
+      self: "[Circular]",
+    });
+  });
+
+  it("serializes a REPEATED Error in AggregateError.errors without calling it circular", async () => {
+    // The same Error twice is a DAG, not a cycle: both entries must keep
+    // their full detail (the old global seen set mislabeled the second one).
+    const shared = new Error("shared dependency outage");
+    generateMock.mockRejectedValueOnce(
+      new AggregateError([shared, shared], "multiple failures"),
+    );
+
+    const run = await PortfolioReviewService.runForProject({
+      projectId,
+      organizationId,
+      cadence: "quarterly",
+      trigger: "cron",
+      triggeredBy: "system",
+    });
+    expect(run.status).toBe("failed");
+    const row = await runRow(run.id);
+    const storedError = storedRecord(row?.errorJson, "error");
+    expect(storedError.message).toBe("multiple failures");
+    const entries: unknown = storedError.errors;
+    expect(Array.isArray(entries)).toBe(true);
+    const list = Array.isArray(entries) ? entries : [];
+    expect(list).toHaveLength(2);
+    for (const entry of list) {
+      expect(entry).toMatchObject({
+        name: "Error",
+        message: "shared dependency outage",
+      });
+      expect(entry).not.toMatchObject({ note: "[Circular cause chain]" });
+    }
+  });
+
   it("records a running row the moment the run starts, before completion", async () => {
     const { promise: generate, resolve: resolveGenerate } =
       deferred<LifecycleGenerationResult>();
