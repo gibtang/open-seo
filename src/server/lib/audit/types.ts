@@ -83,6 +83,10 @@ export interface PageAnalysis {
   // Structured data
   hasStructuredData: boolean;
 
+  // Publish/lastmod enrichment (JSON-LD or article meta, ISO-8601 or null)
+  publishedAt: string | null;
+  lastModifiedAt: string | null;
+
   // Hreflang
   hreflangTags: string[];
 }
@@ -144,6 +148,12 @@ export interface CrawledPageResult {
   images: Array<{ src: string | null; alt: string | null }>;
   links: PageLink[];
   hasStructuredData: boolean;
+  /** ISO-8601 publish date from the page's JSON-LD/article meta, or null. */
+  publishedAt: string | null;
+  /** ISO-8601 modified date from the page itself, or null. */
+  lastModifiedAt: string | null;
+  /** Raw <lastmod> of the sitemap entry that seeded this URL, or null. */
+  sitemapLastmod: string | null;
   hreflangTags: string[];
   isIndexable: boolean;
   responseTimeMs: number;

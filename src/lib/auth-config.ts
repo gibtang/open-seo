@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { genericOAuth, organization } from "better-auth/plugins";
 import { baseAuthOptions } from "@/lib/auth-options";
 import { GSC_OAUTH_PROVIDER_ID, GSC_OAUTH_SCOPES } from "@/shared/gsc";
+import { GA4_OAUTH_PROVIDER_ID, GA4_OAUTH_SCOPES } from "@/shared/ga4";
 
 export function createBaseAuthConfig() {
   return {
@@ -44,6 +45,22 @@ export function createBaseAuthConfig() {
               "https://accounts.google.com/.well-known/openid-configuration",
             scopes: [...GSC_OAUTH_SCOPES],
             accessType: "offline", // request a refresh token
+            prompt: "select_account consent",
+            pkce: true,
+          },
+          {
+            // Google Analytics (GA4 Data API, analytics.readonly). Same Google
+            // client; the distinct providerId gives GA4 its own grant so
+            // connecting it never disturbs the Search Console consent, and its
+            // hosted redirect URI is
+            // <origin>/api/auth/oauth2/callback/google-analytics.
+            providerId: GA4_OAUTH_PROVIDER_ID,
+            clientId: env.GOOGLE_CLIENT_ID?.trim() ?? "",
+            clientSecret: env.GOOGLE_CLIENT_SECRET?.trim() ?? "",
+            discoveryUrl:
+              "https://accounts.google.com/.well-known/openid-configuration",
+            scopes: [...GA4_OAUTH_SCOPES],
+            accessType: "offline",
             prompt: "select_account consent",
             pkce: true,
           },

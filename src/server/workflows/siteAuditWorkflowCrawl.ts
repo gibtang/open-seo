@@ -47,6 +47,8 @@ type CrawlPhaseParams = {
   maxPages: number;
   robots: RobotsResult;
   sitemapUrls: string[];
+  /** Normalized sitemap URL -> raw <lastmod>, for inventory enrichment. */
+  sitemapLastmods: Record<string, string>;
 };
 
 /** What later phases need per page — no link lists (those stay in D1). */
@@ -70,7 +72,9 @@ export async function runCrawlPhase(
     maxPages,
     robots,
     sitemapUrls,
+    sitemapLastmods: sitemapLastmodsRecord,
   } = params;
+  const sitemapLastmods = new Map(Object.entries(sitemapLastmodsRecord));
   const visited = new Set<string>();
   const queued = new Set<string>();
   // Link-discovered URLs crawl first (BFS from the start URL); sitemap-only
@@ -122,6 +126,7 @@ export async function runCrawlPhase(
       auditId,
       batchEntries,
       sitemapSet,
+      sitemapLastmods,
       visited,
       queued,
     });
@@ -194,6 +199,7 @@ async function runCrawlBatch(
     auditId: string;
     batchEntries: QueueEntry[];
     sitemapSet: Set<string>;
+    sitemapLastmods: Map<string, string>;
     visited: Set<string>;
     queued: Set<string>;
   },
@@ -203,13 +209,19 @@ async function runCrawlBatch(
     auditId,
     batchEntries,
     sitemapSet,
+    sitemapLastmods,
     visited,
     queued,
   } = input;
   return pgStep(step, `crawl-batch-${crawlBatchIndex}`, undefined, async () => {
     const pages = await Promise.all(
       batchEntries.map((entry) =>
-        crawlPage(entry.url, entry.depth, sitemapSet.has(entry.url)),
+        crawlPage(
+          entry.url,
+          entry.depth,
+          sitemapSet.has(entry.url),
+          sitemapLastmods.get(entry.url) ?? null,
+        ),
       ),
     );
 

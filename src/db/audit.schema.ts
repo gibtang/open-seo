@@ -106,6 +106,12 @@ export const auditPages = sqliteTable(
       .default(false),
     // SHA-256 of the visible body text, for duplicate-content grouping
     contentHash: text("content_hash"),
+    // Publish/lastmod enrichment for the URL inventory: JSON-LD or article
+    // meta on the page itself, and the sitemap entry's <lastmod> when the
+    // URL was seeded from a sitemap. All null when unavailable.
+    publishedAt: text("published_at"),
+    lastModifiedAt: text("last_modified_at"),
+    sitemapLastmod: text("sitemap_lastmod"),
     // How the fetch resolved: ok | blocked (WAF/bot challenge) | error
     fetchClass: text("fetch_class", { enum: ["ok", "blocked", "error"] })
       .notNull()

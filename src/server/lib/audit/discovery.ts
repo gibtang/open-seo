@@ -91,6 +91,25 @@ function getSitemapLocations(input: unknown): string[] {
     .filter((loc): loc is string => typeof loc === "string");
 }
 
+/** Sitemap <url> entries with their optional <lastmod>, keyed by normalized
+ *  URL — inventory enrichment input (publish-date source "sitemap"). */
+function getSitemapLastmods(input: unknown): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!input) return out;
+  const entries = Array.isArray(input) ? input : [input];
+  for (const entry of entries) {
+    if (!isRecord(entry)) continue;
+    const loc = entry["loc"];
+    if (typeof loc !== "string") continue;
+    const lastmod = entry["lastmod"];
+    if (typeof lastmod !== "string" || !lastmod.trim()) continue;
+    const normalized = normalizeUrl(loc);
+    if (!normalized) continue;
+    out.set(normalized, lastmod.trim());
+  }
+  return out;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object";
 }
@@ -122,11 +141,17 @@ function isTimeoutError(error: unknown): boolean {
 async function fetchSitemapDocumentWithRetry(sitemapUrl: string): Promise<{
   nestedSitemaps: string[];
   pageUrls: string[];
+  lastmods: Map<string, string>;
   timedOut: boolean;
 }> {
   const normalizedSitemapUrl = normalizeUrl(sitemapUrl);
   if (!normalizedSitemapUrl) {
-    return { nestedSitemaps: [], pageUrls: [], timedOut: false };
+    return {
+      nestedSitemaps: [],
+      pageUrls: [],
+      lastmods: new Map(),
+      timedOut: false,
+    };
   }
 
   let lastError: unknown = null;
@@ -140,16 +165,31 @@ async function fetchSitemapDocumentWithRetry(sitemapUrl: string): Promise<{
 
       const finalUrl = normalizeUrl(response.url, normalizedSitemapUrl);
       if (!finalUrl || !isSameOrigin(finalUrl, normalizedSitemapUrl)) {
-        return { nestedSitemaps: [], pageUrls: [], timedOut: false };
+        return {
+          nestedSitemaps: [],
+          pageUrls: [],
+          lastmods: new Map(),
+          timedOut: false,
+        };
       }
 
       if (!response.ok) {
-        return { nestedSitemaps: [], pageUrls: [], timedOut: false };
+        return {
+          nestedSitemaps: [],
+          pageUrls: [],
+          lastmods: new Map(),
+          timedOut: false,
+        };
       }
 
       const body = await response.text();
       if (!isProbablySitemapXml(response.headers.get("content-type"), body)) {
-        return { nestedSitemaps: [], pageUrls: [], timedOut: false };
+        return {
+          nestedSitemaps: [],
+          pageUrls: [],
+          lastmods: new Map(),
+          timedOut: false,
+        };
       }
 
       const parsed = xmlParser.parse(body) as unknown;
@@ -160,8 +200,9 @@ async function fetchSitemapDocumentWithRetry(sitemapUrl: string): Promise<{
       const pageUrls = getSitemapLocations(sections.url)
         .map((loc) => normalizeUrl(loc, finalUrl))
         .filter((loc): loc is string => loc !== null);
+      const lastmods = getSitemapLastmods(sections.url);
 
-      return { nestedSitemaps, pageUrls, timedOut: false };
+      return { nestedSitemaps, pageUrls, lastmods, timedOut: false };
     } catch (error) {
       lastError = error;
       if (!isTimeoutError(error) || attempt === SITEMAP_RETRIES) {
@@ -173,6 +214,7 @@ async function fetchSitemapDocumentWithRetry(sitemapUrl: string): Promise<{
   return {
     nestedSitemaps: [],
     pageUrls: [],
+    lastmods: new Map(),
     timedOut: isTimeoutError(lastError),
   };
 }
@@ -184,7 +226,11 @@ async function fetchSitemapDocumentWithRetry(sitemapUrl: string): Promise<{
 export async function discoverUrls(
   origin: string,
   maxPages = 50,
-): Promise<{ urls: string[]; robotsText: string | null }> {
+): Promise<{
+  urls: string[];
+  lastmods: Map<string, string>;
+  robotsText: string | null;
+}> {
   const robotsText = await fetchRobotsTxtText(origin);
   const robots = parseRobotsTxt(origin, robotsText);
 
@@ -194,6 +240,7 @@ export async function discoverUrls(
 
   const maxDiscoveredUrls = Math.min(Math.max(maxPages * 20, 500), 50_000);
   const allUrls = new Set<string>();
+  const lastmods = new Map<string, string>();
 
   const queue: Array<{ url: string; depth: number }> = Array.from(
     sitemapSources,
@@ -228,6 +275,9 @@ export async function discoverUrls(
         fetchedDocs += 1;
 
         const result = await fetchSitemapDocumentWithRetry(normalizedUrl);
+        for (const [entryUrl, lastmod] of result.lastmods) {
+          lastmods.set(entryUrl, lastmod);
+        }
         if (
           result.pageUrls.length === 0 &&
           result.nestedSitemaps.length === 0
@@ -265,8 +315,15 @@ export async function discoverUrls(
 
   // Cap at the crawl's page budget: these are seeds, the crawl can never use
   // more — and an uncapped list can blow the ~1MiB Workflow step-state limit.
+  const urls = Array.from(allUrls).slice(0, maxPages);
+  const cappedLastmods = new Map<string, string>();
+  for (const url of urls) {
+    const lastmod = lastmods.get(url);
+    if (lastmod) cappedLastmods.set(url, lastmod);
+  }
   return {
-    urls: Array.from(allUrls).slice(0, maxPages),
+    urls,
+    lastmods: cappedLastmods,
     robotsText,
   };
 }

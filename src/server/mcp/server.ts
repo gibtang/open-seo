@@ -29,6 +29,13 @@ import {
   getAuditStatusTool,
   runSiteAuditTool,
 } from "@/server/mcp/tools/site-audit-tools";
+import {
+  getPortfolioReviewRunsTool,
+  getLifecycleRecommendationsTool,
+  getUrlInventoryTool,
+  runPortfolioReviewTool,
+} from "@/server/mcp/tools/lifecycle-tools";
+import { getGa4ReportTool } from "@/server/mcp/tools/ga4-tools";
 import { whoamiTool } from "@/server/mcp/tools/whoami";
 
 // Each handler is wrapped with instrumentMcpToolHandler so failures reach
@@ -251,6 +258,51 @@ export function registerOpenSeoMcpTools(server: McpServer) {
       getAuditPagesTool.name,
       getAuditPagesTool.config.outputSchema,
       getAuditPagesTool.handler,
+    ),
+  );
+  server.registerTool(
+    getGa4ReportTool.name,
+    getGa4ReportTool.config,
+    instrumentMcpToolHandler(
+      getGa4ReportTool.name,
+      getGa4ReportTool.config.outputSchema,
+      getGa4ReportTool.handler,
+    ),
+  );
+  server.registerTool(
+    getUrlInventoryTool.name,
+    getUrlInventoryTool.config,
+    instrumentMcpToolHandler(
+      getUrlInventoryTool.name,
+      getUrlInventoryTool.config.outputSchema,
+      getUrlInventoryTool.handler,
+    ),
+  );
+  server.registerTool(
+    getLifecycleRecommendationsTool.name,
+    getLifecycleRecommendationsTool.config,
+    instrumentMcpToolHandler(
+      getLifecycleRecommendationsTool.name,
+      getLifecycleRecommendationsTool.config.outputSchema,
+      getLifecycleRecommendationsTool.handler,
+    ),
+  );
+  server.registerTool(
+    runPortfolioReviewTool.name,
+    runPortfolioReviewTool.config,
+    instrumentMcpToolHandler(
+      runPortfolioReviewTool.name,
+      runPortfolioReviewTool.config.outputSchema,
+      runPortfolioReviewTool.handler,
+    ),
+  );
+  server.registerTool(
+    getPortfolioReviewRunsTool.name,
+    getPortfolioReviewRunsTool.config,
+    instrumentMcpToolHandler(
+      getPortfolioReviewRunsTool.name,
+      getPortfolioReviewRunsTool.config.outputSchema,
+      getPortfolioReviewRunsTool.handler,
     ),
   );
 }

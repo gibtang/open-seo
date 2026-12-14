@@ -7,6 +7,7 @@ import {
 } from "@/server/lib/audit/lighthouse";
 import { getOrigin } from "@/server/lib/audit/url-utils";
 import { AuditRepository } from "@/server/features/audit/repositories/AuditRepository";
+import { hasPagesForAudit } from "@/server/features/audit/repositories/auditPageQueries";
 import { AuditProgressKV } from "@/server/lib/audit/progress-kv";
 import { runMultipageChecks } from "@/server/lib/audit/issues/multipage";
 import type { AuditConfig } from "@/server/lib/audit/types";
@@ -23,6 +24,18 @@ const LIGHTHOUSE_URL_BATCH_SIZE = 10;
 // Workflows rejects step outputs over 1MiB; keep the sitemap seed list well
 // under that. The crawl visits at most maxPages URLs, so extra seeds are moot.
 const SITEMAP_SEED_BYTE_BUDGET = 768 * 1024;
+
+function capSitemapLastmods(
+  lastmods: Map<string, string>,
+  seeds: string[],
+): Record<string, string> {
+  const capped: Record<string, string> = {};
+  for (const url of seeds) {
+    const lastmod = lastmods.get(url);
+    if (lastmod) capped[url] = lastmod;
+  }
+  return capped;
+}
 
 function capSitemapSeeds(urls: string[], maxPages: number): string[] {
   const seeds: string[] = [];
@@ -79,6 +92,7 @@ export async function runAuditPhases(
     maxPages,
     robots,
     sitemapUrls: discovery.sitemapUrls,
+    sitemapLastmods: discovery.sitemapLastmods,
   });
   await runLighthousePhase(step, {
     auditId,
@@ -114,8 +128,10 @@ async function runDiscoveryPhase(
       pagesTotal: Math.min(result.urls.length + 1, maxPages),
       currentPhase: "crawling",
     });
+    const seeds = capSitemapSeeds(result.urls, maxPages);
     return {
-      sitemapUrls: capSitemapSeeds(result.urls, maxPages),
+      sitemapUrls: seeds,
+      sitemapLastmods: capSitemapLastmods(result.lastmods, seeds),
       robotsText: result.robotsText,
     };
   });
@@ -269,10 +285,7 @@ async function finalizeAudit(args: {
     // crawl claims pages but D1 has none (e.g. an instance started under the
     // pre-incremental-persistence code was replayed under this code), fail
     // loudly instead of completing with an empty audit.
-    if (
-      crawl.pages.length > 0 &&
-      !(await AuditRepository.hasPagesForAudit(auditId))
-    ) {
+    if (crawl.pages.length > 0 && !(await hasPagesForAudit(auditId))) {
       throw new Error(
         `Audit ${auditId}: crawl reported ${crawl.pages.length} pages but none were persisted`,
       );

@@ -179,6 +179,9 @@ async function insertCrawledBatch(
       internalLinkCount: page.links.filter((l) => l.isInternal).length,
       externalLinkCount: page.links.filter((l) => !l.isInternal).length,
       hasStructuredData: page.hasStructuredData,
+      publishedAt: page.publishedAt,
+      lastModifiedAt: page.lastModifiedAt,
+      sitemapLastmod: page.sitemapLastmod,
       hreflangTagsJson: JSON.stringify(page.hreflangTags),
       isIndexable: page.isIndexable,
       fetchClass: page.fetchClass,
@@ -315,36 +318,6 @@ async function getIssuesForAudit(
   });
 }
 
-async function getPagesForAudit(auditId: string) {
-  return db
-    .select({
-      id: auditPages.id,
-      url: auditPages.url,
-      statusCode: auditPages.statusCode,
-      fetchClass: auditPages.fetchClass,
-      redirectUrl: auditPages.redirectUrl,
-      title: auditPages.title,
-      metaDescription: auditPages.metaDescription,
-      wordCount: auditPages.wordCount,
-      isIndexable: auditPages.isIndexable,
-      crawlDepth: auditPages.crawlDepth,
-      inSitemap: auditPages.inSitemap,
-      internalLinkCount: auditPages.internalLinkCount,
-      responseTimeMs: auditPages.responseTimeMs,
-    })
-    .from(auditPages)
-    .where(eq(auditPages.auditId, auditId));
-}
-
-async function hasPagesForAudit(auditId: string): Promise<boolean> {
-  const rows = await db
-    .select({ id: auditPages.id })
-    .from(auditPages)
-    .where(eq(auditPages.auditId, auditId))
-    .limit(1);
-  return rows.length > 0;
-}
-
 async function getAuditsByProject(projectId: string) {
   const rows = await db
     .select({ audit: audits })
@@ -448,8 +421,6 @@ export const AuditRepository = {
   getAuditForProject,
   getLatestAuditForProject,
   getIssuesForAudit,
-  getPagesForAudit,
-  hasPagesForAudit,
   getAuditsByProject,
   getAuditUsageForUser,
   getAuditResultsForProject,
