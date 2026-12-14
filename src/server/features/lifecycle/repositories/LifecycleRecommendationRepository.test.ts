@@ -2,6 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
+import { drizzle as drizzlePg } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,17 +11,44 @@ import { db } from "@/db";
 import { lifecycleRecommendations, organization, projects } from "@/db/schema";
 import { LifecycleRecommendationRepository } from "./LifecycleRecommendationRepository";
 
-vi.mock("cloudflare:workers", () => ({ env: {} }));
+// Backend selection: the same suite runs against
+// - SQLite (default, CI): the real drizzle migrations replayed in-memory, and
+// - Postgres (LIFECYCLE_PG_TEST_URL=postgres://…): a live server with the real
+//   drizzle-pg migrations applied.
+// The provider flag below is load-bearing: production repositories import
+// their tables from "@/db/schema", whose runtime VALUES are the Postgres
+// schema objects when DATABASE_PROVIDER=postgres (see src/db/schema.ts) —
+// simulating that is what makes the Postgres leg match production exactly.
+vi.mock("cloudflare:workers", () => ({
+  env: process.env.LIFECYCLE_PG_TEST_URL
+    ? { DATABASE_PROVIDER: "postgres" }
+    : {},
+}));
 
 // The repository is written once for both backends against the partial unique
 // index `lifecycle_recommendations_open_unique_idx` (project, url, verdict)
 // WHERE status = 'pending_approval'. Conflict handling against a PARTIAL
-// index is dialect-sensitive (the conflict clause must match the index's
-// predicate), so these tests replay the REAL drizzle SQLite migrations into an
-// in-memory database and exercise the repository against that live schema —
-// no fakes. The Postgres schema is structurally identical by
-// src/db/schema-parity.test.ts and uses the same statement shape.
+// index is dialect-sensitive (a targeted clause must repeat the index's WHERE
+// predicate or it matches no constraint), so these tests run against REAL
+// migration-applied databases — no fakes:
+//
+// - Default (CI): replays the actual drizzle SQLite migrations into an
+//   in-memory database.
+// - `LIFECYCLE_PG_TEST_URL=postgres://…` set: runs the SAME suite against a
+//   live Postgres with the actual drizzle-pg migrations applied. CI has no
+//   Postgres service, so the Postgres leg runs wherever a server is
+//   available (e.g. local/self-hosting verification).
 vi.mock("@/db", async () => {
+  const pgUrl = process.env.LIFECYCLE_PG_TEST_URL;
+  if (pgUrl) {
+    const sql = postgres(pgUrl, { max: 1, idle_timeout: 5 });
+    const testDb = drizzlePg(sql);
+    return {
+      db: testDb,
+      withPgClient: (run: (scoped: unknown) => Promise<unknown>) => run(testDb),
+    };
+  }
+
   const migrationsDir = fileURLToPath(
     new URL("../../../../../drizzle", import.meta.url),
   );
@@ -46,6 +75,9 @@ let projectId: string;
 beforeEach(async () => {
   organizationId = `org-${crypto.randomUUID()}`;
   projectId = `proj-${crypto.randomUUID()}`;
+  // The tables from "@/db/schema" resolve to the active provider's dialect at
+  // runtime (see the provider switch in src/db/schema.ts), so the same ORM
+  // seed works for both backends exactly as it does in production.
   await db.insert(organization).values({
     id: organizationId,
     name: "Test Org",
