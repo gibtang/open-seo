@@ -334,6 +334,49 @@ describe("PortfolioReviewService.runForProject — run audit records (live schem
     });
   });
 
+  it("completes the audit record for a SELF-REFERENTIAL ARRAY cause", async () => {
+    // Arrays walk the same recursion-stack path as objects: an array that
+    // contains itself is marked "[Circular]" instead of making
+    // JSON.stringify throw and stranding the run row mid-flight.
+    const cause: unknown[] = ["retry", "payload"];
+    cause.push(cause);
+    generateMock.mockRejectedValueOnce(new Error("array cause failed", { cause }));
+
+    const run = await PortfolioReviewService.runForProject({
+      projectId,
+      organizationId,
+      cadence: "quarterly",
+      trigger: "cron",
+      triggeredBy: "system",
+    });
+    expect(run.status).toBe("failed");
+    expect(run.errorMessage).toBe("array cause failed");
+    const row = await runRow(run.id);
+    expect(row?.status).toBe("failed");
+    expect(typeof row?.completedAt).toBe("string");
+    const storedError = storedRecord(row?.errorJson, "error");
+    expect(storedError.message).toBe("array cause failed");
+    const nestedCause: unknown = storedError.cause;
+    expect(nestedCause).toEqual(["retry", "payload", "[Circular]"]);
+
+    // Same completion when the self-referential array IS the failure.
+    generateMock.mockRejectedValueOnce(cause);
+    const direct = await PortfolioReviewService.runForProject({
+      projectId,
+      organizationId,
+      cadence: "quarterly",
+      trigger: "cron",
+      triggeredBy: "system",
+    });
+    expect(direct.status).toBe("failed");
+    const directRow = await runRow(direct.id);
+    expect(typeof directRow?.completedAt).toBe("string");
+    // A non-Error failure stores its JSON form as-is — here an array — and
+    // the cycle is still marked inside it.
+    const directError: unknown = JSON.parse(directRow?.errorJson ?? "null");
+    expect(directError).toEqual(["retry", "payload", "[Circular]"]);
+  });
+
   it("serializes a REPEATED Error in AggregateError.errors without calling it circular", async () => {
     // The same Error twice is a DAG, not a cycle: both entries must keep
     // their full detail (the old global seen set mislabeled the second one).
