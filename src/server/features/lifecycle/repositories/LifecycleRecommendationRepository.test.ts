@@ -24,7 +24,7 @@ vi.mock("@/db", async () => {
     new URL("../../../../../drizzle", import.meta.url),
   );
   const client = createClient({ url: ":memory:" });
-  for (const name of readdirSync(migrationsDir).sort()) {
+  for (const name of readdirSync(migrationsDir).toSorted()) {
     if (!name.endsWith(".sql")) continue;
     for (const part of readFileSync(join(migrationsDir, name), "utf8").split(
       "--> statement-breakpoint",
