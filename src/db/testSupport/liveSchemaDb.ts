@@ -39,6 +39,18 @@ export type LiveSchemaDb = {
   /** Drops the disposable Postgres database (no-op on the SQLite leg). */
   __teardownTestDatabase?: () => Promise<void>;
 };
+/** Type-guard for the mocked "@/db" namespace (the vi.mock factory returns
+ *  LiveSchemaDb, but the static module type is the real "@/db" — access the
+ *  test-only exports through this predicate, never through casts). */
+export function isLiveSchemaDb(value: unknown): value is LiveSchemaDb {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "__partialIndexDdl" in value &&
+    "__teardownTestDatabase" in value
+  );
+}
+
 export async function createLiveSchemaDb(): Promise<LiveSchemaDb> {
   const pgUrl = process.env.LIFECYCLE_PG_TEST_URL;
   if (pgUrl) {
