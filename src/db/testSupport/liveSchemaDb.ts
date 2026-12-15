@@ -31,9 +31,11 @@ function splitStatements(content: string): string[] {
     .map((part) => part.trim())
     .filter((statement) => statement.length > 0);
 }
-export type LiveSchemaDb = {
+type LiveSchemaDb = {
   db: unknown;
-  withPgClient: (run: (scoped: unknown) => Promise<unknown>) => Promise<unknown>;
+  withPgClient: (
+    run: (scoped: unknown) => Promise<unknown>,
+  ) => Promise<unknown>;
   /** The partial unique index DDL captured after migrations (setup evidence). */
   __partialIndexDdl: string;
   /** The disposable database's generated name ("" on the SQLite leg). */
@@ -58,8 +60,7 @@ export async function createLiveSchemaDb(): Promise<LiveSchemaDb> {
   const pgUrl = process.env.LIFECYCLE_PG_TEST_URL;
   if (pgUrl) {
     const testDbName =
-      PG_TEST_DB_PREFIX +
-      crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+      PG_TEST_DB_PREFIX + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
     if (
       !new RegExp(`^${PG_TEST_DB_PREFIX}[0-9a-f]{12}$`).test(testDbName) ||
       testDbName === new URL(pgUrl).pathname.replace(/^\//, "")
@@ -115,7 +116,9 @@ export async function createLiveSchemaDb(): Promise<LiveSchemaDb> {
       // leak-guard tests can prove the exact database is gone.
       await dropDatabase();
       const failure =
-        setupError instanceof Error ? setupError : new Error(String(setupError));
+        setupError instanceof Error
+          ? setupError
+          : new Error(String(setupError));
       throw Object.assign(failure, { testDatabaseName: testDbName });
     }
 

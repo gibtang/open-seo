@@ -340,7 +340,9 @@ describe("PortfolioReviewService.runForProject — run audit records (live schem
     // JSON.stringify throw and stranding the run row mid-flight.
     const cause: unknown[] = ["retry", "payload"];
     cause.push(cause);
-    generateMock.mockRejectedValueOnce(new Error("array cause failed", { cause }));
+    generateMock.mockRejectedValueOnce(
+      new Error("array cause failed", { cause }),
+    );
 
     const run = await PortfolioReviewService.runForProject({
       projectId,
