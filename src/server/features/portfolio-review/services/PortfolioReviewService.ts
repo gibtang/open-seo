@@ -92,7 +92,8 @@ export const PortfolioReviewService = {
       failure = error;
     }
 
-    payload.durationMs = Date.now() - startedAt;
+    const durationMs = Date.now() - startedAt;
+    payload.durationMs = durationMs;
 
     const status: "completed" | "failed" = failure ? "failed" : "completed";
     await PortfolioReviewRepository.completeRun({
@@ -100,6 +101,7 @@ export const PortfolioReviewService = {
       status,
       payload,
       error: failure,
+      durationMs,
     });
 
     return {

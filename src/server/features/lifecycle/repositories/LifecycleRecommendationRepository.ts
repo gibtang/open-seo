@@ -40,13 +40,14 @@ async function insertPending(input: {
       status: "pending_approval",
     })
     // The partial unique index (status = 'pending_approval') is the arbiter.
-    .onConflictDoNothing({
-      target: [
-        lifecycleRecommendations.projectId,
-        lifecycleRecommendations.url,
-        lifecycleRecommendations.verdict,
-      ],
-    })
+    // Bare DO NOTHING, deliberately WITHOUT a conflict target: a targeted
+    // clause cannot match a partial unique index unless it repeats its WHERE
+    // predicate (SQLite rejects the statement at prepare time; Postgres
+    // cannot infer a partial index from the columns alone). The only other
+    // unique constraint is the uuid primary key, so DO NOTHING catches
+    // exactly the open-recommendation conflict — same behavior on D1 and
+    // Postgres.
+    .onConflictDoNothing()
     .returning({ id: lifecycleRecommendations.id });
   return Boolean(row);
 }
