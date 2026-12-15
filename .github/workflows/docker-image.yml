@@ -15,7 +15,7 @@ permissions:
 jobs:
   docker:
     if: github.repository == 'every-app/open-seo'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, mac]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
